@@ -36,5 +36,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && docker compose up -d --build --wait --wait-timeout 300
       - run: curl -fsS http://localhost:3000/api/v1/meta
+      - name: A task travels from the api to the worker
+        run: |
+          docker compose exec -T api python -c "from app.tasks.celery_app import sync_store; sync_store.apply_async(args=['00000000-0000-0000-0000-000000000000'], retry=False)"
+          for i in $(seq 20); do docker compose logs worker | grep -q "app.tasks.sync_store.*succeeded" && exit 0; sleep 2; done; exit 1
       - if: failure()
         run: docker compose logs --tail 100

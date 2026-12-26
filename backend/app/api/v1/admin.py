@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Annotated, Literal
 
@@ -48,6 +49,7 @@ DB = Annotated[Session, Depends(get_db)]
 Editor = Annotated[User, Depends(editor)]
 Admin = Annotated[User, Depends(admin)]
 Page = Annotated[int, Query(ge=1)]
+log = logging.getLogger(__name__)
 MAX_UPLOAD = 20 * 1024 * 1024
 
 auth = APIRouter(prefix="/auth", tags=["auth"])
@@ -140,7 +142,8 @@ def sync_store(store_id: uuid.UUID, db: DB, user: Admin):
     try:
         task.apply_async(args=[str(store.id), "admin"], retry=False)
     except Exception as e:
-        raise Conflict("Очередь задач недоступна: проверьте Redis и worker") from e
+        log.exception("cannot queue sync store=%s", store.slug)
+        raise Conflict("Очередь задач недоступна. Подробности: docker compose logs worker api") from e
     audit(db, user, "store.sync", "store", store.id)
     db.commit()
     return {"queued": True}
