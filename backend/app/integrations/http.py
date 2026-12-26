@@ -1,13 +1,13 @@
 """HTTP client that obeys robots.txt. Every networked adapter goes through it."""
 import logging
 import time
-import urllib.robotparser
 from urllib.parse import urlsplit
 
 import httpx
 
 from app.core.config import get_settings
 from app.integrations.base import AccessNotPermitted, IntegrationError
+from app.integrations.robots import Robots
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 50 * 1024 * 1024
@@ -19,22 +19,21 @@ class PoliteClient:
         self._client = httpx.Client(timeout=httpx.Timeout(30, connect=10), transport=transport,
                                     follow_redirects=True, headers={"User-Agent": self.user_agent})
         self._min_delay, self._retries, self._sleep = min_delay, retries, sleep
-        self._robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+        self._robots: dict[str, Robots] = {}
         self._last: dict[str, float] = {}
 
     def _rules(self, url: str):
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}"
         if origin not in self._robots:
-            rp = urllib.robotparser.RobotFileParser()
             try:
                 r = self._client.get(f"{origin}/robots.txt")
             except httpx.HTTPError as e:
                 raise AccessNotPermitted(f"robots.txt недоступен ({e}); без него сайт не читаем") from e
             if r.status_code in (404, 410):
-                rp.parse([])
+                rp = Robots("")
             elif r.status_code == 200:
-                rp.parse(r.text.splitlines())
+                rp = Robots(r.text)
             else:
                 raise AccessNotPermitted(f"robots.txt ответил {r.status_code}; без него сайт не читаем")
             self._robots[origin] = rp
@@ -42,11 +41,12 @@ class PoliteClient:
 
     def crawl_delay(self, url: str) -> float:
         _, rules = self._rules(url)
-        return max(self._min_delay, float(rules.crawl_delay(self.user_agent) or 0))
+        return max(self._min_delay, rules.delay(self.user_agent))
 
     def get(self, url: str) -> httpx.Response:
         origin, rules = self._rules(url)
-        if not rules.can_fetch(self.user_agent, url):
+        parts = urlsplit(url)
+        if not rules.allows(self.user_agent, (parts.path or "/") + (f"?{parts.query}" if parts.query else "")):
             raise AccessNotPermitted(f"robots.txt запрещает {url}")
         delay = self.crawl_delay(url)
         for attempt in range(self._retries + 1):

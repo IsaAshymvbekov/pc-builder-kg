@@ -141,7 +141,7 @@ def test_retry_then_give_up_and_403_is_final():
 
 def test_pending_stores_never_pretend(db):
     seed_stores(db)
-    for store in db.scalars(select(Store)):
+    for store in db.scalars(select(Store).where(Store.slug != "gshop")):
         assert store.status == "pending_verification" and store.status_note
         adapter = build_adapter(store.integration_type)
         assert not adapter.health_check().ok
@@ -155,5 +155,5 @@ def test_core_does_not_know_any_shop():
     import pathlib
     root = pathlib.Path(__file__).parents[1] / "app"
     offenders = [str(f) for f in root.rglob("*.py") if "integrations" not in f.parts and f.name != "cli.py"
-                 and any(w in f.read_text().lower() for w in ("enter.kg", "kivano", "itline"))]
+                 and any(w in f.read_text().lower() for w in ("enter.kg", "kivano", "itline", "gshop", "g-shop"))]
     assert not offenders

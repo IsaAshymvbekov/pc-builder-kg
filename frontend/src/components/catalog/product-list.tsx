@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { ProductRow } from "@/components/products/product-row";
-import { Button, ErrorNotice, LinkButton, Notice, Skeleton } from "@/components/ui";
+import { Button, cx, ErrorNotice, LinkButton, Notice, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { useHydrated, useMeta } from "@/lib/hooks";
@@ -85,7 +85,7 @@ export function ProductList({ category }: { category?: string }) {
               ? <Notice title="Под эти фильтры ничего не подошло" action={<Button onClick={reset}>Сбросить фильтры</Button>}>Уберите один из фильтров. Товары без нужной характеристики в выдачу не попадают.</Notice>
               : params.get("q") ? <Notice title={`По запросу «${params.get("q")}» ничего нет`} action={<LinkButton href="/catalog">Открыть каталог</LinkButton>}>Попробуйте короче: например, «4060» или «7600».</Notice>
               : <Notice title="В этой категории пока нет товаров">{category && categoryOne[category] ? `${categoryOne[category]}: ` : ""}товары появятся после импорта прайс-листа магазина.</Notice>}</div>
-          : <ul className={list.isPlaceholderData ? "opacity-60" : ""}>{data.items.map((p) => <ProductRow key={p.id} product={p} verdict={verdicts.data?.[p.id]} onSelect={select}
+          : <ul className={cx("mt-4 space-y-3", list.isPlaceholderData && "opacity-60")}>{data.items.map((p) => <ProductRow key={p.id} product={p} verdict={verdicts.data?.[p.id]} onSelect={select}
               selectable={!!meta?.categories.find((c) => c.slug === p.category)?.in_builder} />)}</ul>}
         {pages > 1 && <nav aria-label="Страницы" className="mt-6 flex items-center justify-center gap-4">
           <Button disabled={page <= 1} onClick={() => { change("page", [String(page - 1)]); scrollTo(0, 0); }}>Назад</Button>

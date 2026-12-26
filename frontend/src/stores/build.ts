@@ -18,6 +18,7 @@ interface State {
   remove: (id: string) => void;
   setQuantity: (id: string, q: number) => void;
   setOffer: (id: string, offer_id: string | null) => void;
+  setOffers: (offers: Record<string, string> | null) => void;
   load: (items: Item[], editing?: string | null) => void;
   clear: () => void;
   remember: (m: Mine) => void;
@@ -41,6 +42,7 @@ export const useBuild = create<State>()(persist((set) => ({
   setQuantity: (id, q) => set((s) => ({
     items: s.items.map((i) => (i.product_id === id ? { ...i, quantity: Math.min(16, Math.max(1, q)) } : i)) })),
   setOffer: (id, offer_id) => set((s) => ({ items: s.items.map((i) => (i.product_id === id ? { ...i, offer_id } : i)) })),
+  setOffers: (offers) => set((s) => ({ items: s.items.map((i) => ({ ...i, offer_id: offers?.[i.product_id] ?? null })) })),
   load: (items, editing = null) => set({ items, editing }),
   clear: () => set({ items: [], editing: null }),
   remember: (m) => set((s) => ({ mine: [m, ...s.mine.filter((x) => x.id !== m.id)], editing: m.id })),

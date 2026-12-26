@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { CompatibilityReport } from "@/components/builder/compatibility";
+import { CaseView } from "@/components/builder/case-view";
+import { Order } from "@/components/builder/order";
 import { Totals } from "@/components/builder/summary";
 import { ProductImage } from "@/components/products/product-image";
 import { Button, ErrorNotice, Panel, Skeleton } from "@/components/ui";
@@ -29,13 +31,14 @@ export function SharedBuild({ token }: { token: string }) {
         <Button variant="primary" onClick={open}>{own ? "Изменить" : "Открыть в конфигураторе"}</Button></div>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel><ul className="divide-y divide-line px-4 sm:px-6">{b.evaluation.lines.map((l) => (
-          <li key={l.product.id} className="flex gap-4 py-4"><ProductImage product={l.product} className="size-14" icon={24} />
+          <li key={l.product.id} className="flex gap-4 py-4"><ProductImage product={l.product} className="size-14" />
             <div className="min-w-0 flex-1 sm:flex sm:justify-between sm:gap-6"><div><p className="text-sm text-muted">{categoryOne[l.product.category]}{l.quantity > 1 && `, ${l.quantity} шт.`}</p><Link href={`/product/${l.product.slug}`} className="font-medium hover:text-link">{l.product.name}</Link></div>
               <div className="shrink-0 sm:text-right">{l.line_total_kgs && l.offer ? <><p className="font-semibold tabular-nums">{kgs(l.line_total_kgs)}</p><p className="text-sm text-muted">{l.offer.store_name}</p></> : <p className="text-sm text-warn">Актуальной цены нет</p>}</div></div></li>))}</ul></Panel>
-        <aside className="space-y-5"><Panel className="p-5"><Totals evaluation={b.evaluation} />
+        <aside className="space-y-5"><Panel className="bench p-5"><CaseView chosen={b.evaluation.lines.map((l) => l.product.category)} liquid={b.evaluation.lines.some((l) => l.product.specs.some((s) => s.key === "cooler_type" && s.value === "liquid"))} onPick={() => undefined} className="mx-auto w-full max-w-sm" /></Panel><Panel className="p-5"><Totals evaluation={b.evaluation} />
           {diff !== 0 && <p className="mt-3 text-sm text-muted">При сохранении было {kgs(b.saved_total_kgs)}: сейчас {diff > 0 ? "дороже" : "дешевле"} на {kgs(Math.abs(diff))}.</p>}</Panel>
           <Panel className="p-5"><h2 className="mb-3 text-lg font-semibold">Совместимость</h2><CompatibilityReport report={b.evaluation.compatibility} /></Panel></aside>
       </div>
+      <div className="mt-6"><Order evaluation={b.evaluation} /></div>
     </>
   );
 }

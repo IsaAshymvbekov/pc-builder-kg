@@ -1,4 +1,5 @@
 import "@fontsource-variable/inter";
+import "@fontsource-variable/geologica";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: "PC Builder KG: сборка ПК и цены в Кыргызстане", template: "%s | PC Builder KG" },
   description: "Сравните цены на комплектующие в магазинах Кыргызстана, проверьте совместимость и соберите свой компьютер.",
 };
-export const viewport: Viewport = { themeColor: "#15171c" };
+export const viewport: Viewport = { themeColor: "#11131b" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

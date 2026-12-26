@@ -9,7 +9,7 @@ import type { ProductPage } from "@/lib/types";
 import { availabilityLabel, categoryOne, freshnessLabel } from "@/locales/ru";
 
 interface Dash { products: number; offers: number; active_stores: number; fresh: number; aging: number; stale: number; needs_review: number; errors_7d: number; last_sync_at: string | null }
-interface AStore { id: string; slug: string; name: string; status: string; status_note: string | null; integration_type: string; integration_config: Record<string, unknown>; sync_interval_minutes: number; fresh_hours: number; stale_hours: number; last_sync_at: string | null }
+interface AStore { id: string; slug: string; name: string; status: string; status_note: string | null; whatsapp: string | null; integration_type: string; integration_config: Record<string, unknown>; sync_interval_minutes: number; fresh_hours: number; stale_hours: number; last_sync_at: string | null }
 interface Run { id: string; store_name: string; source: string; started_at: string; status: string; products_found: number; products_created: number; offers_created: number; offers_updated: number; sent_to_review: number; errors_count: number; note: string | null }
 interface Review { offer_id: string; store_name: string; raw_title: string; category: string | null; brand: string | null; model: string | null; mpn: string | null; price_kgs: string; product_url: string | null; reason: string | null; candidates: { product_id: string; name: string; slug: string; score: string; reason: string }[] }
 interface AOffer { id: string; product_name: string | null; product_slug: string | null; raw_title: string; store_name: string; price_kgs: string; availability: string; freshness: "fresh" | "aging" | "stale" | "unknown"; last_checked_at: string | null; is_hidden: boolean; match_status: string }
@@ -51,7 +51,7 @@ function StoreCard({ s, admin }: { s: AStore; admin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-prose"><h3 className="font-semibold">{s.name}</h3><p className="text-sm text-muted">{STORE_STATUS[s.status]}. {s.last_sync_at ? `Обновлён ${ago(s.last_sync_at)}` : "Ещё не обновлялся"}</p>{s.status_note && <p className="mt-1 text-sm text-warn">{s.status_note}</p>}</div>
         {admin && <div className="flex flex-wrap gap-2">
-          {s.integration_type === "feed" && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
+          {["feed", "gshop"].includes(s.integration_type) && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
           {s.status === "active" ? <Button variant="ghost" onClick={() => patch.mutate({ status: "disabled" })}>Отключить</Button> : <Button variant="ghost" onClick={() => patch.mutate({ status: "active" })}>Включить</Button>}</div>}
       </div>
       {sync.isSuccess && <p role="status" className="text-sm text-ok">Обновление поставлено в очередь</p>}
@@ -67,9 +67,10 @@ function StoreCard({ s, admin }: { s: AStore; admin: boolean }) {
         <form className="mt-3 grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={(e) => {
           e.preventDefault(); const f = new FormData(e.currentTarget), num = (k: string) => Number(f.get(k));
           let config: unknown; try { config = JSON.parse(String(f.get("config"))); } catch { return alert("Настройки: проверьте формат JSON"); }
-          patch.mutate({ integration_type: f.get("type"), integration_config: config, sync_interval_minutes: num("interval"), fresh_hours: num("fresh"), stale_hours: num("stale") });
+          patch.mutate({ whatsapp: String(f.get("whatsapp")).replace(/\D/g, "") || null, integration_type: f.get("type"), integration_config: config, sync_interval_minutes: num("interval"), fresh_hours: num("fresh"), stale_hours: num("stale") });
         }}>
           <label className="sm:col-span-3"><span className="mb-1 block text-muted">Способ загрузки</span><select name="type" defaultValue={s.integration_type} className="field"><option value="manual">Файл вручную</option><option value="feed">Прайс-лист по ссылке</option>{!["manual", "feed"].includes(s.integration_type) && <option value={s.integration_type}>Адаптер {s.integration_type}</option>}</select></label>
+          <label className="sm:col-span-3"><span className="mb-1 block text-muted">WhatsApp для заказов, с кодом страны</span><input name="whatsapp" inputMode="tel" defaultValue={s.whatsapp ?? ""} placeholder="996700123456" className="field" /></label>
           <label><span className="mb-1 block text-muted">Интервал, мин</span><input name="interval" type="number" min={15} defaultValue={s.sync_interval_minutes} className="field" /></label>
           <label><span className="mb-1 block text-muted">Свежая до, ч</span><input name="fresh" type="number" min={1} defaultValue={s.fresh_hours} className="field" /></label>
           <label><span className="mb-1 block text-muted">Устарела после, ч</span><input name="stale" type="number" min={2} defaultValue={s.stale_hours} className="field" /></label>

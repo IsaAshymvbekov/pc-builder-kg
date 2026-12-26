@@ -52,8 +52,8 @@ class Rows(ManualAdapter):
 @pytest.fixture
 def shop(db):
     def make(slug="alpha", **kw):
-        s = Store(slug=slug, name=slug.title(), status="active", integration_type="manual", integration_config={},
-                  **{"fresh_hours": 6, "stale_hours": 24, **kw})
+        s = Store(slug=slug, name=slug.title(), status="active", integration_type="manual",
+                  **{"fresh_hours": 6, "stale_hours": 24, "integration_config": {}, **kw})
         db.add(s)
         db.commit()
         return s

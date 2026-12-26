@@ -29,7 +29,7 @@ def run(p, name, viewport):
         hidden = page.evaluate("""() => {
           const lum = c => { const v = document.createElement('canvas').getContext('2d'); v.fillStyle = c; v.fillRect(0,0,1,1);
             const [r,g,b] = [...v.getImageData(0,0,1,1).data].map(x => (x/=255) <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4); return .2126*r+.7152*g+.0722*b };
-          const bg = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/, 0\\)|transparent/.test(c)) return c } return '#15171c' };
+          const bg = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/, 0\\)|transparent/.test(c)) return c } return '#11131b' };
           return [...document.querySelectorAll('a,p,h1,h2,h3,li,td,th,dt,dd,span,button')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && !e.disabled)
             .filter(e => { const [a,b] = [lum(getComputedStyle(e).color), lum(bg(e))].sort((x,y) => y-x); return (a+.05)/(b+.05) < 4 }).map(e => e.textContent.slice(0,40)) }""")
         assert not hidden, f"{name}/{tag}: low contrast {hidden[:5]}"
@@ -48,6 +48,11 @@ def run(p, name, viewport):
         expect(page.get_by_role("link", name=re.compile(re.escape(product)))).to_be_visible()
     expect(page.get_by_text("Есть несовместимые детали")).to_have_count(0)
     shot("builder")
+    assert page.locator('.part[data-on="true"]').count() == len(PICKS)
+    page.get_by_role("button", name=re.compile("^В одном магазине")).first.click()
+    expect(page.locator("#order h3")).to_have_count(1)
+    page.get_by_role("button", name="Где дешевле").click()
+    assert page.locator("#order h3").count() > 1
     # A wrong part must turn the verdict red.
     page.goto(f"{BASE}/catalog/motherboard")
     row = page.get_by_role("listitem").filter(has_text="B550M Plus")

@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CategoryIcon } from "@/components/products/category-icon";
+import { CaseView } from "@/components/builder/case-view";
+import { PartArt } from "@/components/products/part-art";
+import { ProductImage } from "@/components/products/product-image";
 import { PriceSpread } from "@/components/products/price-spread";
 import { LinkButton, Notice, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -14,32 +16,38 @@ import { categoryOne } from "@/locales/ru";
 
 const START = ["cpu", "motherboard", "ram", "gpu", "ssd", "psu", "case", "cooler"];
 
+/** Before the first choice the picture shows where all this is heading. */
+const SHOWCASE = [...START, "fan", "hdd"];
+
 export default function Home() {
-  const { evaluation, hydrated } = useEvaluation();
+  const { evaluation } = useEvaluation(), router = useRouter();
   const meta = useMeta().data;
   const lines = evaluation?.lines ?? [];
+  const href = (c: string) => (lines.some((l) => l.product.category === c) ? "/builder" : pickHref(c, lines));
   const cards = useQuery({ queryKey: ["home-gpu"], queryFn: () => api<ProductPage>("/products?category=gpu&available=true&page_size=4") });
   const total = meta?.categories.reduce((n, c) => n + c.count, 0);
   return (
     <div className="space-y-16">
-      <section className="grid items-start gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:pt-6">
-        <div className="lg:sticky lg:top-28">
-          <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">Соберите компьютер, в котором всё подходит</h1>
-          <p className="mt-5 max-w-md text-lg text-muted">Цены из магазинов Кыргызстана рядом, проверка совместимости сразу. Начните с любой детали.</p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <LinkButton href="/builder" variant="primary" className="px-6">{lines.length ? "Продолжить сборку" : "Начать сборку"}</LinkButton>
-            <LinkButton href="/catalog">Сравнить цены</LinkButton>
+      <section className="bench overflow-hidden rounded-panel border border-line">
+        <div className="grid items-center gap-8 px-5 pt-8 sm:px-10 lg:grid-cols-[1.05fr_1fr] lg:pt-10">
+          <div className="lg:pb-10">
+            <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">Соберите компьютер, в котором всё подходит</h1>
+            <p className="mt-5 max-w-md text-lg text-muted">Цены магазинов Кыргызстана рядом. Совместимость проверяем сразу. Готовый заказ отправляем в магазин.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <LinkButton href="/builder" variant="primary" className="min-h-12 px-7 text-base">{lines.length ? "Продолжить сборку" : "Начать сборку"}</LinkButton>
+              <LinkButton href="/catalog" className="min-h-12 px-6 text-base">Сравнить цены</LinkButton>
+            </div>
           </div>
+          <CaseView chosen={lines.length ? lines.map((l) => l.product.category) : SHOWCASE} onPick={(c) => router.push(href(c))} className="mx-auto w-full max-w-md" />
         </div>
-        <ul className="divide-y divide-line rounded-panel border border-line bg-panel">
+        <ul className="mt-6 grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4 lg:mt-2">
           {START.map((c) => {
             const line = lines.find((l) => l.product.category === c);
             return (
-              <li key={c}><Link href={line ? "/builder" : pickHref(c, lines)} className="flex min-h-16 items-center gap-4 px-5 py-3 hover:bg-raised">
-                <span className={line ? "text-link" : "text-muted"}><CategoryIcon category={c} /></span>
-                <span className="min-w-0 flex-1"><span className={line ? "block text-sm text-muted" : "font-medium"}>{categoryOne[c]}</span>
-                  {line && <span className="block truncate font-medium">{line.product.name}</span>}</span>
-                {line?.line_total_kgs ? <span className="tabular-nums">{kgs(line.line_total_kgs)}</span> : hydrated && !line && <Plus size={18} className="text-muted" aria-hidden />}
+              <li key={c} className="bg-panel"><Link href={href(c)} className="flex h-full flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center hover:bg-raised">
+                <PartArt category={c} className="size-11 shrink-0" />
+                <span className="min-w-0"><span className={line ? "block text-sm text-muted" : "block text-sm font-medium"}>{categoryOne[c]}</span>
+                  {line ? <span className="block truncate text-sm font-medium">{line.product.name}</span> : <span className="block text-sm text-muted">Выбрать</span>}</span>
               </Link></li>
             );
           })}
@@ -53,11 +61,12 @@ export default function Home() {
         <section>
           <div className="flex items-baseline justify-between gap-4"><h2 className="text-2xl font-semibold tracking-tight">Видеокарты: где дешевле</h2>
             <Link href="/catalog/gpu" className="shrink-0 text-link hover:underline">Все видеокарты</Link></div>
-          <ul className="mt-5 grid gap-x-10 border-t border-line md:grid-cols-2">
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {cards.data.items.map((p) => (
-              <li key={p.id} className="border-b border-line"><Link href={`/product/${p.slug}`} className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 py-4 hover:text-link">
-                <span className="font-medium">{p.name}</span><span className="font-semibold tabular-nums">{p.best_offer && kgs(p.best_offer.price_kgs)}</span>
-                <PriceSpread prices={p.offer_prices} className="col-span-2" /></Link></li>
+              <li key={p.id}><Link href={`/product/${p.slug}`} className="flex h-full flex-col rounded-panel bg-panel p-4 hover:bg-raised">
+                <ProductImage product={p} className="aspect-[4/3] w-full" />
+                <span className="mt-4 flex-1 font-medium">{p.name}</span><span className="display mt-2 text-2xl font-semibold tabular-nums">{p.best_offer && kgs(p.best_offer.price_kgs)}</span>
+                <PriceSpread prices={p.offer_prices} className="mt-2" /></Link></li>
             ))}
           </ul>
         </section>
@@ -66,10 +75,10 @@ export default function Home() {
       {!!total && (
         <section>
           <h2 className="text-2xl font-semibold tracking-tight">Каталог</h2>
-          <ul className="mt-5 grid grid-cols-2 gap-x-8 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {meta!.categories.filter((c) => c.count).map((c) => (
-              <li key={c.slug} className="border-b border-line"><Link href={`/catalog/${c.slug}`} className="block py-4 hover:text-link">
-                <span className="font-medium">{c.name}</span><span className="block text-sm text-muted">{c.count} {plural(c.count, "товар", "товара", "товаров")}</span></Link></li>
+              <li key={c.slug}><Link href={`/catalog/${c.slug}`} className="flex items-center gap-4 rounded-panel bg-panel p-4 hover:bg-raised"><PartArt category={c.slug} className="size-14 shrink-0" />
+                <span><span className="font-medium">{c.name}</span><span className="block text-sm text-muted">{c.count} {plural(c.count, "товар", "товара", "товаров")}</span></span></Link></li>
             ))}
           </ul>
         </section>

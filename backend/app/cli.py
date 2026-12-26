@@ -9,16 +9,27 @@ from app.db.session import get_sessionmaker
 from app.integrations.registry import ADAPTERS
 from app.models import Store, User
 
-STORES = [("enter", "Enter.kg", "https://enter.kg", 72, 24), ("kivano", "Kivano", "https://www.kivano.kg", 24, 6),
-          ("itline", "ITLine", None, 24, 6)]
+PENDING = "pending_verification"
+STORES = [
+    dict(slug="gshop", name="G-SHOP", website_url="https://gshop.kg", whatsapp="996995777727", status="active",
+         integration_config={"trusted_names": True, "delay_seconds": 2}, fresh_hours=24, stale_hours=48),
+    dict(slug="enter", name="Enter.kg", website_url="https://enter.kg", whatsapp="996700611300", status=PENDING,
+         integration_config={}, fresh_hours=24, stale_hours=72),
+    dict(slug="kivano", name="Kivano", website_url="https://www.kivano.kg", whatsapp="996555960077", status=PENDING,
+         integration_config={}, fresh_hours=6, stale_hours=24),
+    dict(slug="itline", name="ITLine", website_url=None, whatsapp=None, status=PENDING, integration_config={},
+         fresh_hours=6, stale_hours=24),
+]
 
 
 def seed_stores(db):
-    for slug, name, url, stale, fresh in STORES:
-        if not db.scalar(select(Store).where(Store.slug == slug)):
-            db.add(Store(slug=slug, name=name, website_url=url, integration_type=slug, integration_config={},
-                         status="pending_verification", status_note=ADAPTERS[slug].reason,
-                         stale_hours=stale, fresh_hours=fresh))
+    for data in STORES:
+        store = db.scalar(select(Store).where(Store.slug == data["slug"]))
+        if not store:
+            db.add(Store(**data, integration_type=data["slug"],
+                         status_note=ADAPTERS[data["slug"]].reason if data["status"] == PENDING else None))
+        elif store.whatsapp is None:
+            store.whatsapp = data["whatsapp"]
     db.commit()
 
 

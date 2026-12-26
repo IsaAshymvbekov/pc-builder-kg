@@ -34,6 +34,7 @@ class AdminStore(BaseModel):
     slug: str
     name: str
     website_url: str | None
+    whatsapp: str | None
     status: str
     status_note: str | None
     integration_type: str
@@ -53,6 +54,7 @@ class StoreIn(BaseModel):
 
 class StorePatch(BaseModel):
     status: Literal["active", "pending_verification", "disabled"] | None = None
+    whatsapp: str | None = Field(None, pattern=r"^\d{9,15}$")
     integration_type: str | None = None
     integration_config: dict[str, Any] | None = None
     sync_interval_minutes: int | None = Field(None, ge=15, le=10080)

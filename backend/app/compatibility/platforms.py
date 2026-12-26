@@ -50,3 +50,25 @@ PLATFORM: dict[tuple[str, str, str], str] = {
 
 def platform_status(socket: str, chipset: str, series: str) -> str | None:
     return PLATFORM.get((socket, chipset, series))
+
+
+# Facts that follow from the platform itself. Shops rarely spell them out.
+_DDR = {"AM4": ["DDR4"], "AM5": ["DDR5"], "LGA1851": ["DDR5"], "LGA1200": ["DDR4"], "LGA1700": ["DDR4", "DDR5"]}
+_CHIPSET_SOCKET = {chipset: socket for socket, groups in _T.items() for chipsets in groups for chipset in chipsets}
+_SERIES_SOCKET = {"Ryzen 7000": "AM5", "Ryzen 8000": "AM5", "Ryzen 9000": "AM5", "Core Ultra 200": "LGA1851",
+                  **{f"Ryzen {n}000": "AM4" for n in range(1, 6)}, **{f"Core {n}": "LGA1700" for n in (12, 13, 14)},
+                  **{f"Core {n}": "LGA1200" for n in (10, 11)}, **{f"Core {n}": "LGA1151" for n in (6, 7, 8, 9)}}
+
+
+def platform_facts(category: str | None, specs: dict) -> dict:
+    """Socket from chipset or generation; memory type only where the platform leaves no choice."""
+    if category == "cpu":
+        socket = specs.get("socket") or _SERIES_SOCKET.get(specs.get("series", ""))
+        out = {"socket": socket, "memory_types": _DDR.get(socket or "")}
+    elif category == "motherboard":
+        socket = specs.get("socket") or _CHIPSET_SOCKET.get(specs.get("chipset", ""))
+        ddr = _DDR.get(socket or "", [])
+        out = {"socket": socket, "memory_type": ddr[0] if len(ddr) == 1 else None}
+    else:
+        return {}
+    return {k: v for k, v in out.items() if v}

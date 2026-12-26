@@ -13,7 +13,7 @@ export function PriceNow({ product, big }: { product: Product; big?: boolean }) 
   const { best_offer: best, last_known: last } = product;
   if (best) return (
     <div>
-      <p className={cx("font-semibold tabular-nums", big ? "text-3xl" : "text-xl")}>{kgs(best.price_kgs)}</p>
+      <p className={cx("display font-semibold tabular-nums", big ? "text-4xl" : "text-2xl")}>{kgs(best.price_kgs)}</p>
       <p className="mt-0.5 text-sm text-muted">{best.store_name}, {ago(best.last_checked_at)}</p>
     </div>
   );
@@ -33,11 +33,11 @@ export function ProductRow({ product, verdict, selectable, onSelect }: {
   const toggleCompare = useBuild((s) => s.toggleCompare);
   const href = `/product/${product.slug}`;
   return (
-    <li className="grid gap-4 border-b border-line py-5 last:border-0 md:grid-cols-[minmax(0,1fr)_13rem_11rem] md:gap-6">
+    <li className="grid gap-4 rounded-panel bg-panel p-4 md:grid-cols-[minmax(0,1fr)_14rem_9rem] md:gap-6">
       <div className="flex min-w-0 gap-4">
-        <ProductImage product={product} className="size-16 sm:size-20" />
+        <ProductImage product={product} className="size-20 sm:size-28" />
         <div className="min-w-0">
-          <Link href={href} className="text-base font-semibold hover:text-link">{product.name}</Link>
+          <Link href={href} className="text-base font-semibold hover:text-link sm:text-lg">{product.name}</Link>
           <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
             {keySpecs(product.category, product.specs).map((s) => <li key={s.key} title={s.label}>{shortSpec(s)}</li>)}
           </ul>

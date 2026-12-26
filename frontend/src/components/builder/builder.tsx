@@ -15,7 +15,10 @@ import type { BuildLine, Evaluation, Offer, Status } from "@/lib/types";
 import { categoryOne, verdictTitle } from "@/locales/ru";
 import { MULTIPLE, useBuild } from "@/stores/build";
 
+import { useRouter } from "next/navigation";
+import { CaseView } from "./case-view";
 import { CompatibilityReport } from "./compatibility";
+import { Order } from "./order";
 import { Totals } from "./summary";
 
 const SLOTS = ["cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan"];
@@ -38,7 +41,7 @@ function Line({ line, all, worst }: { line: BuildLine; all: BuildLine[]; worst?:
   return (
     <div className="py-4">
       <div className="flex gap-4">
-        <ProductImage product={p} className="size-14 sm:size-16" icon={24} />
+        <ProductImage product={p} className="size-14 sm:size-16" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-col gap-x-6 gap-y-2 sm:flex-row sm:justify-between">
             <div className="min-w-0">
@@ -86,7 +89,7 @@ function Save({ evaluation }: { evaluation: Evaluation }) {
   return (
     <form className="space-y-3 border-t border-line pt-5" onSubmit={(e) => { e.preventDefault(); save.mutate(items); }}>
       <label className="block text-sm"><span className="mb-1.5 block text-muted">Название сборки</span><input className="field" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
-      <Button type="submit" variant="primary" className="w-full" disabled={save.isPending || !evaluation.lines.length}>{save.isPending ? "Сохраняем…" : current ? "Сохранить изменения" : "Сохранить и получить ссылку"}</Button>
+      <Button type="submit" className="w-full" disabled={save.isPending || !evaluation.lines.length}>{save.isPending ? "Сохраняем…" : current ? "Сохранить изменения" : "Сохранить и получить ссылку"}</Button>
       {save.error && <p role="alert" className="text-sm text-bad">{save.error.message}</p>}
       {link && <div className="text-sm">{saved && <p role="status" className="mb-2 flex items-center gap-2 text-ok"><Check size={16} aria-hidden />Сохранено</p>}
         <div className="flex gap-2"><input readOnly value={link} aria-label="Ссылка на сборку" className="field" onFocus={(e) => e.target.select()} />
@@ -95,9 +98,14 @@ function Save({ evaluation }: { evaluation: Evaluation }) {
   );
 }
 
+const Side = ({ e }: { e: Evaluation }) => <>
+  <Panel className="space-y-5 p-5"><Totals evaluation={e} /><a href="#order" className="flex min-h-11 items-center justify-center rounded-control bg-accent text-sm font-medium text-white hover:bg-accent-hover">Перейти к заказу</a><Save evaluation={e} /></Panel>
+  <Panel id="compatibility" className="scroll-mt-24 p-5"><h2 className="mb-3 text-lg font-semibold">Совместимость</h2><CompatibilityReport report={e.compatibility} /></Panel>
+</>;
+
 export function Builder() {
   const { evaluation: e, error, refetch, items, hydrated, isPlaceholderData } = useEvaluation();
-  const { clear, editing, mine } = useBuild();
+  const { clear, editing, mine, setOffers } = useBuild(), router = useRouter();
   if (!hydrated || (items.length > 0 && !e && !error)) return <Skeleton className="h-[36rem]" />;
   const lines = e?.lines ?? [];
   const worst: Record<string, Status> = {};
@@ -105,6 +113,13 @@ export function Builder() {
     if (RANK.indexOf(f.status) > RANK.indexOf(worst[id] ?? "compatible")) worst[id] = f.status;
   const status = e?.compatibility.findings.length ? e.compatibility.status : null;
   const current = mine.find((m) => m.id === editing);
+  const pick = (c: string) => {
+    if (lines.some((l) => l.product.category === c)) document.getElementById(`slot-${c}`)?.scrollIntoView({ block: "center" });
+    else router.push(pickHref(c, lines));
+  };
+  const picture = <CaseView chosen={lines.map((l) => l.product.category)} onPick={pick}
+    bad={lines.filter((l) => worst[l.product.id] === "incompatible").map((l) => l.product.category)}
+    liquid={lines.some((l) => l.product.specs.some((s) => s.key === "cooler_type" && s.value === "liquid"))} className="mx-auto w-full max-w-sm" />;
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -113,12 +128,13 @@ export function Builder() {
         {items.length > 0 && <Button variant="ghost" onClick={() => { if (confirm("Убрать все детали из сборки?")) clear(); }}>Начать заново</Button>}
       </div>
       {error && <div className="mb-6"><ErrorNotice error={error} retry={() => refetch()} /></div>}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Panel aria-label="Детали" className={cx("divide-y divide-line px-4 sm:px-6", isPlaceholderData && "opacity-70")}>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr]">
+        <Panel className="bench p-5 lg:col-start-2 lg:row-start-1">{picture}</Panel>
+        <Panel aria-label="Детали" className={cx("divide-y divide-line px-4 sm:px-6 lg:col-start-1 lg:row-span-2 lg:row-start-1", isPlaceholderData && "opacity-70")}>
           {SLOTS.map((c) => {
             const mineLines = lines.filter((l) => l.product.category === c), full = mineLines.length > 0 && !MULTIPLE.includes(c);
             return (
-              <div key={c} className="py-1">
+              <div key={c} id={`slot-${c}`} className="py-1">
                 <div className="flex min-h-14 items-center gap-3">
                   <span className={mineLines.length ? "text-link" : "text-muted"}><CategoryIcon category={c} size={20} /></span>
                   <div className="flex-1"><h2 className="font-medium">{categoryOne[c]}</h2>{!mineLines.length && OPTIONAL[c] && <p className="text-sm text-muted">{OPTIONAL[c]}</p>}</div>
@@ -129,14 +145,12 @@ export function Builder() {
             );
           })}
         </Panel>
-        {e && <aside aria-label="Итог сборки" className="space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
-          <Panel className="space-y-5 p-5"><Totals evaluation={e} /><Save evaluation={e} /></Panel>
-          <Panel id="compatibility" className="p-5"><h2 className="mb-3 text-lg font-semibold">Совместимость</h2><CompatibilityReport report={e.compatibility} /></Panel>
-        </aside>}
+        {e && <aside aria-label="Итог сборки" className="space-y-5 lg:sticky lg:top-24 lg:col-start-2"><Side e={e} /></aside>}
       </div>
+      {e && <div className="mt-6"><Order evaluation={e} onOneStore={setOffers} /></div>}
       {e && <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex items-center justify-between gap-4 border-t border-line bg-panel px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
         <p className="text-xl font-bold tabular-nums">{kgs(e.total_kgs)}</p>
-        {status && <a href="#compatibility" className="flex min-h-10 items-center gap-2 text-right text-sm"><StatusIcon status={status} />{verdictTitle[status]}</a>}
+        {status && <button type="button" onClick={() => document.getElementById("compatibility")?.scrollIntoView()} className="flex min-h-10 items-center gap-2 text-right text-sm"><StatusIcon status={status} />{verdictTitle[status]}</button>}
       </div>}
     </>
   );

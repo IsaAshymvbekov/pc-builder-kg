@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { suggestFilters, pickHref } from "@/lib/suggest";
 import { ago, kgs, plural } from "@/lib/format";
 import { toRows } from "@/components/charts/price-history";
+import { orderText, splitByStore, whatsappLink } from "@/lib/order";
 import type { BuildLine } from "@/lib/types";
 import { useBuild } from "@/stores/build";
 
@@ -50,4 +51,18 @@ test("Russian numbers and time", () => {
 test("price holds between changes on the chart", () => {
   const rows = toRows([{ store_name: "A", offer_id: "o", points: [{ at: new Date(0).toISOString(), price_kgs: "100", availability: "" }, { at: new Date(50).toISOString(), price_kgs: "90", availability: "" }] }], 100, 10);
   expect(rows).toEqual([{ t: 10, o: 100 }, { t: 50, o: 90 }, { t: 100, o: 90 }]);
+});
+test("the order is split by shop, readable, and safe to put in a link", () => {
+  const l = (id: string, slug: string, price: string, quantity = 1) => ({ product: { id, name: `Деталь ${id} & Co` }, quantity, line_total_kgs: price, offer: { store_slug: slug, store_name: slug.toUpperCase(), product_url: `https://${slug}.kg/${id}` } }) as unknown as BuildLine;
+  const orders = splitByStore([l("1", "a", "100"), l("2", "b", "900"), l("3", "a", "50", 2), { ...l("4", "a", "1"), offer: null, line_total_kgs: null }]);
+  expect(orders.map((o) => [o.name, o.total, o.lines.length])).toEqual([["B", 900, 1], ["A", 150, 2]]);
+  const text = orderText(orders[1]!);
+  expect(text).toContain("2. Деталь 3 & Co, 2 шт. (50 сом)\nhttps://a.kg/3");
+  expect(text).toContain("Итого: 150 сом");
+  expect(new URL(whatsappLink("996700123456", text)).searchParams.get("text")).toBe(text);
+});
+test("buying everything in one shop pins its offers, and back", () => {
+  s().add({ id: "a", category: "cpu" }); s().add({ id: "b", category: "gpu" });
+  s().setOffers({ a: "o1", b: "o2" }); expect(s().items.map((i) => i.offer_id)).toEqual(["o1", "o2"]);
+  s().setOffers(null); expect(s().items.map((i) => i.offer_id)).toEqual([null, null]);
 });

@@ -27,7 +27,7 @@ export interface Facets {
   brands: { value: string; count: number }[]; price_min: string | null; price_max: string | null; specs: SpecFacet[];
 }
 export interface HistorySeries { store_name: string; offer_id: string; points: { at: string; price_kgs: string; availability: string }[] }
-export interface Store { slug: string; name: string; website_url: string | null; status: string; status_note: string | null; is_demo: boolean; last_sync_at: string | null }
+export interface Store { slug: string; name: string; website_url: string | null; whatsapp: string | null; status: string; status_note: string | null; is_demo: boolean; last_sync_at: string | null }
 
 export interface Finding {
   rule: string; status: Status; severity: string; title: string; explanation: string; affected: string[];
@@ -41,7 +41,7 @@ export interface BuildLine {
 }
 export interface Evaluation {
   lines: BuildLine[]; total_kgs: string; unpriced: number;
-  store_totals: { store_name: string; covered: number; total_kgs: string }[]; compatibility: Compatibility;
+  store_totals: { store_slug: string; store_name: string; offers: Record<string, string>; covered: number; total_kgs: string }[]; compatibility: Compatibility;
 }
 export interface SavedBuild {
   id: string; title: string; share_token: string; saved_total_kgs: string; created_at: string; updated_at: string;

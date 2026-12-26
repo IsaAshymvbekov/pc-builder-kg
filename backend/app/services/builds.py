@@ -113,7 +113,7 @@ class BuildService:
             line_total = offer.price_kgs * line.quantity if offer else None
             total += line_total or 0
             for o in valid:
-                per_store[o.store.name].setdefault(line.product.id, o.price_kgs * line.quantity)
+                per_store[o.store].setdefault(line.product.id, (o.id, o.price_kgs * line.quantity))
             out.append(BuildLine(
                 product=cards[line.product.id], quantity=line.quantity,
                 offer=presenter.offer_out(offer) if offer else None, pinned=pinned is not None,
@@ -122,9 +122,16 @@ class BuildService:
         report = self.compat.check([self.compat.component(x.product, x.quantity) for x in lines])
         return Evaluation(
             lines=out, total_kgs=total, unpriced=sum(x.offer is None for x in out),
-            store_totals=sorted((StoreTotal(store_name=n, covered=len(v), total_kgs=sum(v.values()))
-                                 for n, v in per_store.items()), key=lambda s: (-s.covered, s.total_kgs)),
+            store_totals=self._store_totals(per_store),
             compatibility=CompatibilityOut.model_validate(asdict(report)))
+
+    @staticmethod
+    def _store_totals(per_store) -> list[StoreTotal]:
+        totals = [StoreTotal(store_slug=store.slug, store_name=store.name, covered=len(found),
+                             total_kgs=sum(price for _, price in found.values()),
+                             offers={product: offer for product, (offer, _) in found.items()})
+                  for store, found in per_store.items()]
+        return sorted(totals, key=lambda s: (-s.covered, s.total_kgs))
 
     def evaluate_items(self, items: list[BuildItemIn]) -> Evaluation:
         return self._evaluate(self._lines(items))

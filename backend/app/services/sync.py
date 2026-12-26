@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict
-from app.integrations.base import IntegrationError, ListingError, StoreAdapter
+from app.integrations.base import IntegrationError, ListingError, StoreAdapter, Unchanged
 from app.models import ParserError, ParserRun, ProductOffer, Store
 from app.services.offers import OfferService
 
@@ -44,8 +44,18 @@ class SyncService:
         self.db.flush()
         seen: set[str] = set()
         failed = False
+        known = self.db.execute(select(ProductOffer.external_product_id, ProductOffer.last_checked_at).where(
+            ProductOffer.store_id == store.id, ProductOffer.is_active, ProductOffer.last_checked_at.is_not(None)))
+        adapter.prime(dict(known.all()))
+        self.db.commit()  # the run is visible in the admin panel while it goes on
         try:
-            for listing in adapter.fetch_products():
+            for n, listing in enumerate(adapter.fetch_products(), start=1):
+                if n % 25 == 0:
+                    self.db.commit()  # a crawl may last an hour: keep what is done, hold no long transaction
+                if isinstance(listing, Unchanged):
+                    run.products_found += 1
+                    seen.add(listing.external_id)
+                    continue
                 if isinstance(listing, ListingError):
                     self._error(run, listing)
                     continue
@@ -53,7 +63,7 @@ class SyncService:
                 seen.add(listing.external_id)  # present in the shop even if this row is unreadable
                 try:
                     with self.db.begin_nested():
-                        self._upsert(run, store, adapter.normalize_product(listing), now)
+                        self._upsert(run, store, adapter.normalize_product(listing), datetime.now(UTC))
                 except ListingError as e:
                     self._error(run, e)
                 except (SQLAlchemyError, ValueError) as e:
@@ -111,7 +121,7 @@ class SyncService:
         decided = offer.match_status in ("matched", "rejected")
         if is_new or identity_changed or not decided:
             action = self.offers.apply_decision(
-                offer, item, self.offers.matching.decide(item, is_demo=store.is_demo), store)
+                offer, item, self.offers.matching.decide(item, store=store), store)
             run.products_created += action == "create"
             run.sent_to_review += action == "review"
         for message in item.spec_errors:

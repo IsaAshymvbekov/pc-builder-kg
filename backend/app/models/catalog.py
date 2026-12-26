@@ -30,11 +30,14 @@ class Store(IdMixin, TimestampMixin, Base):
         CheckConstraint(one_of("status", STORE_STATUSES), name="status"),
         CheckConstraint("fresh_hours > 0 AND stale_hours > fresh_hours", name="freshness"),
         CheckConstraint("sync_interval_minutes >= 15", name="interval"),
+        CheckConstraint("whatsapp ~ '^[0-9]{9,15}$'", name="whatsapp"),
     )
     name: Mapped[str] = mapped_column(String(120))
     slug: Mapped[str] = mapped_column(String(80), unique=True)
     website_url: Mapped[str | None] = mapped_column(Text)
     logo_url: Mapped[str | None] = mapped_column(Text)
+    # International format, digits only. Where a finished build can be sent as an order.
+    whatsapp: Mapped[str | None] = mapped_column(String(15))
     status: Mapped[str] = mapped_column(String(30), default="pending_verification")
     status_note: Mapped[str | None] = mapped_column(Text)
     # Key into integrations.registry. Nothing else in the system knows which store is which.

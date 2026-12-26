@@ -16,9 +16,9 @@ export function Header() {
   return (
     <>
       {demo && <p className="bg-warn px-4 py-2 text-center text-sm font-medium text-black">Демо-режим: магазины, цены и товары вымышлены</p>}
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4 sm:px-6">
-          <Link href="/" className="py-4 text-lg font-bold tracking-tight">PC Builder KG</Link>
+          <Link href="/" className="display flex items-center gap-2.5 py-4 text-lg font-semibold tracking-tight"><svg viewBox="0 0 28 28" className="size-7" aria-hidden><rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="#6a58f5" /><path d="M9 20V8.5h5.6a3.9 3.9 0 0 1 0 7.8H9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="19.5" cy="20" r="1.8" fill="#fff" /></svg>PC Builder KG</Link>
           <form role="search" className="relative ml-auto w-40 min-w-0 flex-1 sm:max-w-xs lg:order-3" onSubmit={(e) => {
             e.preventDefault();
             const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();

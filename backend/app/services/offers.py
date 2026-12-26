@@ -96,7 +96,7 @@ class OfferService:
         if not (item.category and item.brand and item.model):
             raise Invalid("Укажите категорию, бренд и модель")
         # Codes are unique per product: creating a second owner would hide a real match.
-        decision = self.matching.decide(item, is_demo=store.is_demo)
+        decision = self.matching.decide(item, store=store)
         if decision.action == "match":
             raise Conflict(f"Такой товар уже есть: {decision.product.name}. Привяжите предложение к нему")
         self.apply_decision(offer, item, MatchDecision("create", "manual", "Создано вручную"), store)

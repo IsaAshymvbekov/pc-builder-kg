@@ -41,7 +41,7 @@ export function ProductView({ slug }: { slug: string }) {
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-14">
       <div className="min-w-0 space-y-12">
         <header className="flex flex-col gap-6 sm:flex-row">
-          <ProductImage product={p} className="size-32 sm:size-44" icon={56} />
+          <ProductImage product={p} className="size-32 sm:size-44" />
           <div className="min-w-0">
             <Link href={`/catalog/${p.category}`} className="text-sm text-link hover:underline">{cat?.name}</Link>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">{p.name}</h1>

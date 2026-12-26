@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.catalog.identity import canonical_brand, cpu_series, detect_brand, strip_brand
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, normalize_value
+from app.compatibility.platforms import platform_facts
 
 
 class IntegrationError(Exception):
@@ -53,6 +54,13 @@ class RawListing:
     url: str | None = None
     image_url: str | None = None
     specs: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class Unchanged:
+    """Still in the shop, but not re-read this time. Its price keeps its real age."""
+
+    external_id: str
 
 
 @dataclass
@@ -121,8 +129,11 @@ class StoreAdapter(ABC):
     def __init__(self, config: dict | None = None):
         self.config = config or {}
 
+    def prime(self, checked: dict[str, datetime]) -> None:  # noqa: B027
+        """Told when each known offer was last read, so an adapter can skip pages that have not changed."""
+
     @abstractmethod
-    def fetch_products(self) -> Iterator[RawListing | ListingError]:
+    def fetch_products(self) -> Iterator[RawListing | ListingError | Unchanged]:
         """Yield every listing of the current snapshot. Raise IntegrationError if the source fails."""
 
     @abstractmethod
@@ -161,6 +172,8 @@ class StoreAdapter(ABC):
                 errors.append(str(e))
         if category == "cpu" and "series" not in specs and (s := cpu_series(model or raw.title)):
             specs["series"] = s
+        for key, value in platform_facts(category, specs).items():
+            specs.setdefault(key, value)
         condition = _CONDITION.get((raw.condition or "").strip().lower())
         if condition is None:
             raise ListingError(f"Неизвестное состояние товара «{raw.condition}»", raw.url)

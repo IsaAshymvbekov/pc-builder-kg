@@ -10,6 +10,7 @@ class StoreOut(BaseModel):
     slug: str
     name: str
     website_url: str | None
+    whatsapp: str | None
     status: str
     status_note: str | None
     is_demo: bool
@@ -174,7 +175,9 @@ class BuildLine(BaseModel):
 
 
 class StoreTotal(BaseModel):
+    store_slug: str
     store_name: str
+    offers: dict[uuid.UUID, uuid.UUID] = Field(description="Товар -> предложение этого магазина")
     covered: int
     total_kgs: Decimal
 
