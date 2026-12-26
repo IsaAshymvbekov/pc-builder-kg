@@ -15,8 +15,8 @@ STORES = [
          integration_config={"trusted_names": True, "delay_seconds": 2}, fresh_hours=24, stale_hours=48),
     dict(slug="delta", name="Delta.kg", website_url="https://www.delta.kg", whatsapp="996557540202", status="active",
          integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
-    dict(slug="enter", name="Enter.kg", website_url="https://enter.kg", whatsapp="996700611300", status=PENDING,
-         integration_config={"trusted_names": True}, fresh_hours=24, stale_hours=72),
+    dict(slug="enter", name="Enter.kg", website_url="https://enter.kg", whatsapp="996700611300", status="active",
+         integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
     dict(slug="kivano", name="Kivano", website_url="https://www.kivano.kg", whatsapp="996555960077", status=PENDING,
          integration_config={}, fresh_hours=6, stale_hours=24),
     dict(slug="itline", name="ITLine", website_url=None, whatsapp=None, status=PENDING, integration_config={},
@@ -30,8 +30,13 @@ def seed_stores(db):
         if not store:
             db.add(Store(**data, integration_type=data["slug"],
                          status_note=ADAPTERS[data["slug"]].reason if data["status"] == PENDING else None))
-        elif store.whatsapp is None:
-            store.whatsapp = data["whatsapp"]
+            continue
+        store.whatsapp = store.whatsapp or data["whatsapp"]
+        if store.status == PENDING and data["status"] == "active":  # permission has arrived since
+            store.status, store.status_note = "active", None
+            store.integration_config = data["integration_config"]
+            store.sync_interval_minutes = data["sync_interval_minutes"]
+            store.fresh_hours, store.stale_hours = data["fresh_hours"], data["stale_hours"]
     db.commit()
 
 

@@ -187,6 +187,7 @@ class Evaluation(BaseModel):
     total_kgs: Decimal
     unpriced: int
     store_totals: list[StoreTotal]
+    carts: dict[str, str] = Field(description="Магазин -> ссылка, которая кладёт его часть сборки в корзину")
     compatibility: CompatibilityOut
 
 

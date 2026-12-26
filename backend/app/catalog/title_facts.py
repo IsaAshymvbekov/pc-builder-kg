@@ -33,7 +33,21 @@ def mpn_from_title(title: str) -> str | None:
         if re.fullmatch(r"[A-Z0-9][A-Z0-9\-/.#]+", code) and len(re.findall(r"\d", code)) >= 3 \
                 and len(re.findall(r"[A-Z]", code)) >= 2 and not _MPN_NOISE.search(code):
             return code
+    # Some names end with a bare code: "... HDMI GIGABYTE GV-N5070WF3OC-12GD"
+    last = (title.split() or [""])[-1].upper()
+    if re.fullmatch(r"[A-Z]{2,}[A-Z0-9]*(?:-[A-Z0-9]+)+", last) and len(last) >= 10 \
+            and len(re.findall(r"\d", last)) >= 3 and not _MPN_NOISE.search(last):
+        return last
     return None
+
+
+_LOOKALIKE = str.maketrans("АВЕКМНОРСТХаеорсух", "ABEKMHOPCTXaeopcyx")
+
+
+def fix_mixed_script(text: str) -> str:
+    """Shops type "СOLORFUL" with a Russian С. Words mixing both alphabets are turned into Latin."""
+    return re.sub(r"\w+", lambda m: m[0].translate(_LOOKALIKE)
+                  if re.search(r"[A-Za-z]", m[0]) and re.search(r"[А-Яа-я]", m[0]) else m[0], text)
 
 
 def short_model(title: str) -> str:

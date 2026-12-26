@@ -51,7 +51,7 @@ function StoreCard({ s, admin }: { s: AStore; admin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-prose"><h3 className="font-semibold">{s.name}</h3><p className="text-sm text-muted">{STORE_STATUS[s.status]}. {s.last_sync_at ? `Обновлён ${ago(s.last_sync_at)}` : "Ещё не обновлялся"}</p>{s.status_note && <p className="mt-1 text-sm text-warn">{s.status_note}</p>}</div>
         {admin && <div className="flex flex-wrap gap-2">
-          {!["manual", "enter", "kivano", "itline"].includes(s.integration_type) && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
+          {!["manual", "kivano", "itline"].includes(s.integration_type) && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
           {s.status === "active" ? <Button variant="ghost" onClick={() => patch.mutate({ status: "disabled" })}>Отключить</Button> : <Button variant="ghost" onClick={() => patch.mutate({ status: "active" })}>Включить</Button>}</div>}
       </div>
       {sync.isSuccess && <p role="status" className="text-sm text-ok">Обновление поставлено в очередь</p>}

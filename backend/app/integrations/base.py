@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.catalog.identity import canonical_brand, cpu_series, detect_brand, strip_brand
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, normalize_value
-from app.catalog.title_facts import facts_from_title, guess_category, mpn_from_title, short_model
+from app.catalog.title_facts import facts_from_title, fix_mixed_script, guess_category, mpn_from_title, short_model
 from app.compatibility.platforms import platform_facts
 
 
@@ -143,6 +143,11 @@ class StoreAdapter(ABC):
     @abstractmethod
     def check_availability(self, external_id: str) -> str: ...
 
+    @classmethod
+    def cart_url(cls, items: list[tuple[str, int]]) -> str | None:
+        """Address that opens the shop with these (external_id, quantity) in the cart, if the shop has one."""
+        return None
+
     @abstractmethod
     def health_check(self) -> HealthStatus: ...
 
@@ -151,6 +156,7 @@ class StoreAdapter(ABC):
             raise ListingError("Нет идентификатора или названия", raw.url)
         if raw.currency.upper() not in ("KGS", "СОМ"):
             raise ListingError(f"Валюта {raw.currency} не поддерживается: цена должна быть в сомах", raw.url)
+        raw.title = fix_mixed_script(raw.title)
         raw.url, raw.image_url = safe_url(raw.url), safe_url(raw.image_url)
         price = parse_money(raw.price)
         if not price:

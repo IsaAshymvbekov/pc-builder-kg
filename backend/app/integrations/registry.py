@@ -11,7 +11,7 @@ ADAPTERS: dict[str, type[StoreAdapter]] = {
     a.slug: a for a in (FeedAdapter, ManualAdapter, GshopAdapter, DeltaAdapter, EnterAdapter, KivanoAdapter,
                         ItlineAdapter)}
 # Types that have nothing to run on a schedule.
-UNSCHEDULED = ("manual", "enter", "kivano", "itline")
+UNSCHEDULED = ("manual", "kivano", "itline")
 
 
 def build_adapter(integration_type: str, config: dict | None = None) -> StoreAdapter:

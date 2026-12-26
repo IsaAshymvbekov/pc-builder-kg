@@ -10,6 +10,7 @@ from app.catalog.registry import BUILD_CATEGORIES, MULTIPLE_CATEGORIES
 from app.compatibility.engine import RANK, Component, Context, CpuSupport, evaluate
 from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.security import hash_token, new_token, token_matches
+from app.integrations.registry import ADAPTERS
 from app.models import Build, BuildItem, CpuMotherboardSupport, Product
 from app.repositories.catalog import CatalogRepository, is_valid
 from app.schemas.public import (
@@ -105,11 +106,13 @@ class BuildService:
         products = [x.product for x in lines]
         offers = self.repo.offers_for([p.id for p in products])
         cards = {c.id: c for c in presenter.cards(self.repo, products)}
-        out, total, per_store = [], Decimal(0), defaultdict(dict)
+        out, total, per_store, chosen = [], Decimal(0), defaultdict(dict), defaultdict(list)
         for line in lines:
             valid = [o for o in offers.get(line.product.id, []) if is_valid(o)]
             pinned = next((o for o in valid if o.id == line.offer_id), None)
             offer = pinned or (valid[0] if valid else None)
+            if offer:
+                chosen[offer.store].append((offer.external_product_id, line.quantity))
             line_total = offer.price_kgs * line.quantity if offer else None
             total += line_total or 0
             for o in valid:
@@ -123,6 +126,8 @@ class BuildService:
         return Evaluation(
             lines=out, total_kgs=total, unpriced=sum(x.offer is None for x in out),
             store_totals=self._store_totals(per_store),
+            carts={s.slug: url for s, items in chosen.items() if s.integration_type in ADAPTERS
+                   and (url := ADAPTERS[s.integration_type].cart_url(items))},
             compatibility=CompatibilityOut.model_validate(asdict(report)))
 
     @staticmethod

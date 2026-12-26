@@ -40,7 +40,7 @@ export interface BuildLine {
   line_total_kgs: string | null; saved_price_kgs: string | null;
 }
 export interface Evaluation {
-  lines: BuildLine[]; total_kgs: string; unpriced: number;
+  lines: BuildLine[]; total_kgs: string; unpriced: number; carts: Record<string, string>;
   store_totals: { store_slug: string; store_name: string; offers: Record<string, string>; covered: number; total_kgs: string }[]; compatibility: Compatibility;
 }
 export interface SavedBuild {

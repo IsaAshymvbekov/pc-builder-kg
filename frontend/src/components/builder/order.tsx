@@ -1,14 +1,17 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
+import { Check, Copy, ExternalLink, MessageCircle, ShoppingCart } from "lucide-react";
 import { Button, cx, Panel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { kgs, plural } from "@/lib/format";
 import { orderText, splitByStore, whatsappLink, type StoreOrder } from "@/lib/order";
 import type { Evaluation, Store } from "@/lib/types";
 
-function StoreCard({ order, store }: { order: StoreOrder; store?: Store }) {
+const action = (main: boolean) => cx("inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control px-4 text-sm font-medium",
+  main ? "bg-accent text-white hover:bg-accent-hover" : "border border-muted/40 hover:border-muted");
+
+function StoreCard({ order, store, cart }: { order: StoreOrder; store?: Store; cart?: string }) {
   const [copied, setCopied] = useState(false);
   const text = orderText(order);
   return (
@@ -19,10 +22,12 @@ function StoreCard({ order, store }: { order: StoreOrder; store?: Store }) {
           {l.offer!.product_url ? <a href={l.offer!.product_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-start gap-1.5 hover:text-link">{l.product.name}<ExternalLink size={13} className="mt-1 shrink-0 text-muted" aria-hidden /></a> : <span>{l.product.name}</span>}
           <span className="shrink-0 tabular-nums text-muted">{l.quantity > 1 && `${l.quantity} шт. `}{kgs(l.line_total_kgs!)}</span></li>))}</ul>
       <div className="mt-5 flex flex-wrap gap-2">
+        {cart && <a href={cart} target="_blank" rel="noopener noreferrer" className={action(true)}><ShoppingCart size={17} aria-hidden />Положить в корзину {order.name}</a>}
         {store?.whatsapp && !store.is_demo && <a href={whatsappLink(store.whatsapp, text)} target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"><MessageCircle size={17} aria-hidden />Отправить в WhatsApp</a>}
+          className={action(!cart)}><MessageCircle size={17} aria-hidden />Отправить в WhatsApp</a>}
         <Button className="min-h-11 border-muted/40" onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => undefined)}>{copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}{copied ? "Скопировано" : "Скопировать заказ"}</Button>
       </div>
+      {cart && <p className="mt-3 text-sm text-muted">Откроется корзина магазина с этими товарами. Нажмите один раз: повторное нажатие добавит их ещё раз.</p>}
       {store?.is_demo && <p className="mt-3 text-sm text-muted">Демо-магазину писать некуда. У настоящего магазина здесь будет кнопка WhatsApp.</p>}
     </li>
   );
@@ -40,11 +45,11 @@ export function Order({ evaluation: e, onOneStore }: { evaluation: Evaluation; o
   return (
     <Panel id="order" className="p-5 sm:p-7">
       <h2 className="text-2xl font-semibold tracking-tight">Заказать</h2>
-      <p className="mt-1.5 max-w-prose text-muted">{orders.length === 1 ? "Все детали из одного магазина. Отправьте ему готовый список: менеджер подтвердит наличие и цену." : `Детали из ${orders.length} ${plural(orders.length, "магазина", "магазинов", "магазинов")}. Каждому уйдёт свой список.`}</p>
+      <p className="mt-1.5 max-w-prose text-muted">{orders.length === 1 ? "Все детали из одного магазина. Передайте ему готовый список: менеджер подтвердит наличие и цену." : `Детали из ${orders.length} ${plural(orders.length, "магазина", "магазинов", "магазинов")}. Каждому уйдёт свой список.`}</p>
       {onOneStore && full.length > 0 && <div role="group" aria-label="Где покупать" className="mt-5 flex flex-wrap gap-2">
         {choice(cheapest, "Где дешевле", null, () => onOneStore(null))}
         {full.map((s) => choice(!cheapest && single === s.store_slug, `В одном магазине: ${s.store_name}`, s.total_kgs, () => onOneStore(s.offers)))}</div>}
-      <ul className="mt-5 grid items-stretch gap-4 lg:grid-cols-2">{orders.map((o) => <StoreCard key={o.slug} order={o} store={stores?.find((s) => s.slug === o.slug)} />)}</ul>
+      <ul className="mt-5 grid items-stretch gap-4 lg:grid-cols-2">{orders.map((o) => <StoreCard key={o.slug} order={o} cart={e.carts[o.slug]} store={stores?.find((s) => s.slug === o.slug)} />)}</ul>
     </Panel>
   );
 }
