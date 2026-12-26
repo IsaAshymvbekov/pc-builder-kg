@@ -1,0 +1,2 @@
+external_id,title,category,brand,model,mpn,gtin,price_kgs,old_price_kgs,availability,condition,url,image_url,sku,spec:socket,spec:length_mm
+EXAMPLE-1,ПРИМЕР: удалите эту строку,cpu,AMD,Ryzen 5 7600,,,1,,нет в наличии,новый,https://example.com/1,,,AM5,

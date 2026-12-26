@@ -1,0 +1,59 @@
+name: pc-builder-kg
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  environment: &env
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    DATABASE_URL: postgresql+psycopg://pcb:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/pcb
+    REDIS_URL: redis://redis:6379/0
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+    CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
+    CRAWLER_CONTACT: ${CRAWLER_CONTACT:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: pcb, POSTGRES_DB: pcb, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}" }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U pcb"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m app.cli seed-stores"
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+      retries: 10
+
+  worker:
+    <<: *backend
+    # One container runs both the worker and the schedule. Do not scale it: split beat out first.
+    command: celery -A app.tasks.celery_app worker -B -s /tmp/beat --concurrency 2 -l info
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build: { context: ./frontend, args: { BACKEND_URL: "http://api:8000" } }
+    restart: unless-stopped
+    environment: { BACKEND_URL: "http://api:8000" }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes: { db: {} }

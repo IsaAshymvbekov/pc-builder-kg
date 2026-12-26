@@ -1,0 +1,173 @@
+"""Requirement 1: one product, many shops, many prices."""
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import IntegrityError
+
+from app.integrations.base import IntegrationError, ListingError
+from app.models import Build, ParserError, PriceHistory, Product, ProductOffer
+from app.services.offers import OfferService
+from app.services.products import ProductService
+from tests.conftest import gpu
+
+
+def count(db, model):
+    return db.scalar(select(func.count()).select_from(model))
+
+
+def test_product_has_no_price_or_stock_columns():
+    cols = {c.key for c in inspect(Product).columns}
+    assert not [c for c in cols if "price" in c or "avail" in c or "store" in c]
+
+
+def test_same_card_in_three_shops_is_one_product(db, shop, sync, client):
+    for slug, price in (("alpha", "31 500"), ("beta", "29 900,00"), ("gamma", "33000")):
+        sync(shop(slug), [gpu(price=price)])
+    assert count(db, Product) == 1 and count(db, ProductOffer) == 3
+    card = client.get("/api/v1/products").json()["items"][0]
+    assert card["best_offer"]["store_name"] == "Beta"
+    assert card["offer_prices"] == ["29900.00", "31500.00", "33000.00"]
+
+
+def test_two_cards_on_the_same_chip_stay_apart(db, shop, sync):
+    sync(shop(), [gpu("1"), gpu("2", title="ASUS Dual RTX 4060 O8G", brand="ASUS", mpn="90YV0JC0-M0NA00"),
+                  gpu("3", title="MSI RTX 4060 GAMING X 8G", mpn="912-V516-006")])
+    assert count(db, Product) == 3
+
+
+def test_offer_cannot_be_matched_without_product(db, shop):
+    db.add(ProductOffer(store_id=shop().id, external_product_id="x", raw_title="x", raw_data={}, price_kgs=1,
+                        match_status="matched"))
+    with pytest.raises(IntegrityError):
+        db.flush()
+
+
+def test_name_only_listing_goes_to_review_not_merge(db, shop, sync, client):
+    sync(shop(), [gpu()])
+    run = sync(shop("beta"), [gpu(mpn=None, title="MSI RTX 4060 VENTUS 8GB", price="1000")])
+    assert run.sent_to_review == 1 and count(db, Product) == 1
+    offer = db.scalar(select(ProductOffer).where(ProductOffer.match_status == "needs_review"))
+    assert offer.product_id is None and offer.candidates[0].product.brand == "MSI"
+    assert client.get("/api/v1/products").json()["items"][0]["best_offer"]["price_kgs"] == "30000.00"
+
+
+def test_exact_model_without_code_matches(db, shop, sync):
+    sync(shop(), [gpu()])
+    sync(shop("beta"), [gpu(mpn=None, title="MSI RTX 4060 Ventus 2X Black 8GB OC")])
+    assert db.scalars(select(ProductOffer.match_method).order_by(ProductOffer.created_at)).all() == [
+        "new_product", "brand_model"]
+
+
+def test_ti_never_matches_plain(db, shop, sync):
+    sync(shop(), [gpu()])
+    run = sync(shop("beta"), [gpu(mpn=None, title="MSI RTX 4060 Ti VENTUS 2X BLACK 8G OC",
+                                  specs={"gpu_chip": "RTX 4060 Ti"})])
+    assert run.sent_to_review == 1
+
+
+def test_same_code_with_contradicting_specs_is_reviewed(db, shop, sync):
+    sync(shop(), [gpu()])
+    run = sync(shop("beta"), [gpu(specs={"vram_gb": "16"})])
+    assert run.sent_to_review == 1
+    offer = db.scalar(select(ProductOffer).where(ProductOffer.match_status == "needs_review"))
+    assert "vram_gb" in offer.match_reason
+
+
+def test_shop_article_is_not_used_for_matching(db, shop, sync):
+    sync(shop(), [gpu(sku="100500")])
+    sync(shop("beta"), [gpu(sku="100500", title="MSI RTX 4070 GAMING", mpn="912-V513-001",
+                            specs={"gpu_chip": "RTX 4070"})])
+    assert count(db, Product) == 2
+
+
+def test_human_decision_survives_next_sync(db, shop, sync):
+    sync(shop(), [gpu()])
+    beta, row = shop("beta"), dict(mpn=None, title="MSI RTX 4060 VENTUS 8GB")
+    sync(beta, [gpu(**row)])
+    product = db.scalar(select(Product))
+    offer = db.scalar(select(ProductOffer).where(ProductOffer.store_id == beta.id))
+    OfferService(db).resolve_match(offer.id, product.id)
+    db.commit()
+    sync(beta, [gpu(price="28000", **row)])
+    db.refresh(offer)
+    assert offer.product_id == product.id and offer.price_kgs == 28000
+
+
+def test_history_only_on_change(db, shop, sync):
+    s = shop()
+    for price in ("30000", "30000", "29000"):
+        sync(s, [gpu(price=price)])
+    assert db.scalars(select(PriceHistory.price_kgs).order_by(PriceHistory.recorded_at)).all() == [30000, 29000]
+
+
+def test_missing_product_needs_three_strikes(db, shop, sync):
+    s = shop()
+    sync(s, [gpu()])
+    for n in range(1, 4):
+        sync(s, [])
+        o = db.scalar(select(ProductOffer))
+        assert (o.missed_checks, o.is_active) == (n, n < 3)
+    assert count(db, Product) == 1 and o.availability_status == "out_of_stock"
+    sync(s, [gpu()])
+    db.refresh(o)
+    assert o.is_active and o.missed_checks == 0
+
+
+def test_source_failure_does_not_count_as_missing(db, shop, sync):
+    s = shop()
+    sync(s, [gpu()])
+    run = sync(s, [], fail=IntegrationError("timeout"))
+    o = db.scalar(select(ProductOffer))
+    assert run.status == "failed" and o.missed_checks == 0 and o.is_active
+
+
+def test_mass_disappearance_is_treated_as_breakage(db, shop, sync):
+    s = shop()
+    rows = [gpu(str(i), mpn=f"CODE-{i:05}", title=f"MSI Card {i}{i}{i}") for i in range(12)]
+    sync(s, rows)
+    run = sync(s, rows[:2])
+    assert "сбой" in run.note
+    assert db.scalar(select(func.max(ProductOffer.missed_checks))) == 0
+
+
+def test_bad_rows_do_not_stop_the_run(db, shop, sync):
+    run = sync(shop(), [ListingError("broken"), gpu("1", price="договорная"), gpu("2", currency="USD"), gpu("3")])
+    assert (run.status, run.errors_count, run.offers_created) == ("failed", 3, 1) or run.status == "partial"
+    assert count(db, ParserError) == 3 and count(db, ProductOffer) == 1
+
+
+def test_stale_and_used_prices_never_become_the_price(db, shop, sync, client):
+    sync(shop(), [gpu(price="30000")])
+    old = shop("beta")
+    sync(old, [gpu(price="10000")])
+    o = db.scalar(select(ProductOffer).where(ProductOffer.store_id == old.id))
+    o.last_checked_at = datetime.now(UTC) - timedelta(hours=30)
+    db.commit()
+    sync(shop("gamma"), [gpu(price="9000", condition="б/у")])
+    p = client.get("/api/v1/products").json()["items"][0]
+    assert p["best_offer"]["price_kgs"] == "30000.00" and p["offers_total"] == 3
+    assert client.get("/api/v1/products?price_max=20000").json()["total"] == 0
+    offers = client.get(f"/api/v1/products/{p['slug']}/offers").json()
+    assert {x["freshness"] for x in offers if x["store_name"] == "Beta"} == {"stale"}
+
+
+def test_merge_moves_offers_and_keeps_old_link(db, shop, sync, client):
+    sync(shop(), [gpu()])
+    sync(shop("beta"), [gpu(mpn="OTHER-CODE-1", title="MSI RTX 4060 V2X", price="29000")])
+    a, b = db.scalars(select(Product).order_by(Product.created_at)).all()
+    saved = client.post("/api/v1/builds", json={"items": [{"product_id": str(b.id)}]}).json()
+    ProductService(db).merge(b.id, a.id)
+    db.commit()
+    r = client.get(f"/api/v1/products/{b.slug}").json()
+    assert r["id"] == str(a.id) and len(r["offers"]) == 2
+    shared = client.get(f"/api/v1/builds/shared/{saved['share_token']}").json()
+    assert shared["evaluation"]["lines"][0]["product"]["id"] == str(a.id)
+    assert count(db, Build) == 1
+
+
+def test_money_is_exact(db, shop, sync, client):
+    sync(shop(), [gpu(price="0,10")])
+    p = client.get("/api/v1/products").json()["items"][0]
+    assert Decimal(p["best_offer"]["price_kgs"]) == Decimal("0.10")

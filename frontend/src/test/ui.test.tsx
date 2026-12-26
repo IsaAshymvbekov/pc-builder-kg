@@ -1,0 +1,37 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { CompatibilityReport } from "@/components/builder/compatibility";
+import { OffersTable } from "@/components/products/offers-table";
+import { ProductRow } from "@/components/products/product-row";
+import type { Finding, Offer, Product } from "@/lib/types";
+
+afterEach(cleanup);
+const offer = (o: Partial<Offer>): Offer => ({ id: "o", store_slug: "s", store_name: "Shop", price_kgs: "100.00", old_price_kgs: null, availability: "in_stock", condition: "new", freshness: "fresh", last_checked_at: new Date().toISOString(), product_url: null, is_valid: true, ...o });
+const product: Product = { id: "p", slug: "p", category: "cpu", brand: "AMD", model: "X", name: "AMD X", image_url: null, is_demo: false, specs: [], best_offer: null, offer_prices: [], offers_total: 1, last_known: offer({ is_valid: false, freshness: "stale" }) };
+
+test("a stale price is never shown as the current one", () => {
+  render(<ul><ProductRow product={product} selectable onSelect={() => {}} /></ul>);
+  expect(screen.getByText("Актуальной цены нет")).toBeTruthy();
+});
+test("only valid offers can be chosen", async () => {
+  const choose = vi.fn();
+  render(<OffersTable offers={[offer({ id: "a" }), offer({ id: "b", store_name: "Old", is_valid: false, freshness: "stale" })]} onChoose={choose} />);
+  const buttons = screen.getAllByRole("button");
+  expect(buttons).toHaveLength(1);
+  await userEvent.click(buttons[0]!);
+  expect(choose.mock.calls[0]![0].id).toBe("a");
+});
+test("unknown is announced as unknown, not as success", () => {
+  const f: Finding = { rule: "r", status: "unknown", severity: "critical", title: "Длина видеокарты", explanation: "Нет данных", affected: [], suggestion: "Сверьте", missing: [] };
+  render(<CompatibilityReport report={{ status: "unknown", findings: [f], missing_categories: ["psu"], power: null }} />);
+  expect(screen.getByRole("status").textContent).toContain("не хватает данных");
+  expect(screen.queryByText(/совместимы$/)).toBeNull();
+});
+test("selecting a product calls back with it", async () => {
+  const pick = vi.fn();
+  render(<ul><ProductRow product={product} selectable onSelect={pick} verdict={{ status: "incompatible", reasons: ["Процессор — AM5, плата — AM4."] }} /></ul>);
+  expect(screen.getByText(/плата — AM4/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /В сборку/ }));
+  expect(pick).toHaveBeenCalledWith(product);
+});

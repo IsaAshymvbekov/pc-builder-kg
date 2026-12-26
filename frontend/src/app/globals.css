@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Design tokens. Source of truth; described in docs/design.md */
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-canvas: #15171c;
+  --color-panel: #1c1f26;
+  --color-raised: #262a33;
+  --color-line: #343a46;
+  --color-ink: #f1f3f7;
+  --color-muted: #a3abba;
+  --color-accent: #3d6bf5;
+  --color-accent-hover: #5480ff;
+  --color-link: #93adff;
+  --color-ok: #57c991;
+  --color-warn: #e9b057;
+  --color-bad: #ff7f7f;
+  --color-unknown: #a9b4c9;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+}
+
+@layer base {
+  html { color-scheme: dark; scroll-padding-top: 5rem; }
+  body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-feature-settings: "cv11"; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+}
+
+@layer components {
+  .field { @apply h-10 w-full rounded-control border border-line bg-canvas px-3 text-sm placeholder:text-muted; }
+}
