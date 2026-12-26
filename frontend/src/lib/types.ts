@@ -41,7 +41,7 @@ export interface BuildLine {
 }
 export interface Evaluation {
   lines: BuildLine[]; total_kgs: string; unpriced: number; carts: Record<string, string>;
-  store_totals: { store_slug: string; store_name: string; offers: Record<string, string>; covered: number; total_kgs: string }[]; compatibility: Compatibility;
+  store_totals: { store_slug: string; store_name: string; cart_url: string | null; offers: Record<string, string>; covered: number; total_kgs: string }[]; compatibility: Compatibility;
 }
 export interface SavedBuild {
   id: string; title: string; share_token: string; saved_total_kgs: string; created_at: string; updated_at: string;

@@ -104,7 +104,11 @@ def test_build_carries_the_cart_link(client, db):
     SyncService(db).run(store, Site().adapter())
     offer = db.scalar(select(ProductOffer).where(ProductOffer.external_product_id == "298300"))
     ev = client.post("/api/v1/builds/evaluate", json={"items": [{"product_id": str(offer.product_id)}]}).json()
-    assert "298300" in ev["carts"]["enter"]
+    assert "298300" in ev["carts"]["enter"] and ev["store_totals"][0]["cart_url"] == ev["carts"]["enter"]
+    ten = client.post("/api/v1/builds/evaluate", json={
+        "items": [{"product_id": str(offer.product_id), "quantity": 1}], "computers": 10}).json()
+    assert parse_qs(urlsplit(ten["carts"]["enter"]).query)["quantity[]"] == ["10"]
+    assert ten["total_kgs"] == ev["total_kgs"]  # the total stays the price of one computer
 
 
 def test_permission_activates_an_already_seeded_store(db):

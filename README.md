@@ -6,16 +6,33 @@
 
 ## Запуск
 
+1. Установите [Docker Desktop](https://www.docker.com/products/docker-desktop/), откройте его и дождитесь надписи «Engine running».
+2. В папке проекта выполните:
+
 ```bash
-cp .env.example .env      # задайте POSTGRES_PASSWORD и SECRET_KEY
-docker compose up -d --build
-docker compose exec -it api python -m app.cli create-admin you@example.com
-docker compose exec api python -m app.cli seed-demo     # необязательно: вымышленные товары для просмотра
+bash start.sh
 ```
 
-Сайт: http://localhost:3000. Админка: http://localhost:3000/admin. Документация API: http://localhost:8000/docs.
+Скрипт сам создаст пароли, соберёт проект, спросит почту и пароль для админки. Первый запуск занимает несколько минут.
 
-Демо-данные помечены в базе, над сайтом висит предупреждение, в production они запрещены. Удалить: `docker compose exec api python -m app.cli clear-demo`.
+| Что | Где |
+|---|---|
+| Сайт | http://localhost:3000 |
+| Админка | http://localhost:3000/admin |
+| Документация API | http://localhost:8000/docs |
+
+Цены начнут собираться сами через 5 минут. Полный сбор: Enter.kg около часа, G-SHOP около 1,5 часа, Delta.kg несколько часов. Ход виден в админке, раздел «Обновления».
+
+| Команда | Что делает |
+|---|---|
+| `docker compose stop` | Остановить. Данные сохранятся |
+| `bash start.sh` | Запустить снова или обновить после замены кода |
+| `docker compose logs -f worker` | Смотреть сбор цен вживую, выйти: Ctrl+C |
+| `bash start.sh demo` | Добавить вымышленные товары, чтобы посмотреть сайт сразу |
+| `docker compose exec api python -m app.cli clear-demo` | Убрать вымышленные товары |
+| `docker compose exec db pg_dump -U pcb pcb > backup.sql` | Сохранить копию базы |
+
+**Обновляя код, не удаляйте файл `.env`:** в нём пароль от базы. Без него новая версия не откроет старые данные.
 
 ## Разработка без Docker
 

@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { CaseView } from "./case-view";
 import { CompatibilityReport } from "./compatibility";
 import { Order } from "./order";
-import { Totals } from "./summary";
+import { Checkout, Totals } from "./summary";
 
 const SLOTS = ["cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan"];
 const OPTIONAL: Record<string, string> = { gpu: "Не нужна, если графика есть в процессоре", hdd: "По желанию", cooler: "Не нужен, если есть в комплекте", fan: "По желанию" };
@@ -99,7 +99,7 @@ function Save({ evaluation }: { evaluation: Evaluation }) {
 }
 
 const Side = ({ e }: { e: Evaluation }) => <>
-  <Panel className="space-y-5 p-5"><Totals evaluation={e} /><a href="#order" className="flex min-h-11 items-center justify-center rounded-control bg-accent text-sm font-medium text-white hover:bg-accent-hover">Перейти к заказу</a><Save evaluation={e} /></Panel>
+  <Panel className="space-y-5 p-5"><Totals evaluation={e} /><Checkout evaluation={e} /><Save evaluation={e} /></Panel>
   <Panel id="compatibility" className="scroll-mt-24 p-5"><h2 className="mb-3 text-lg font-semibold">Совместимость</h2><CompatibilityReport report={e.compatibility} /></Panel>
 </>;
 

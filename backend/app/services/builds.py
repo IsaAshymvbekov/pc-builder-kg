@@ -102,7 +102,7 @@ class BuildService:
             raise Invalid("Процессор, плата, видеокарта, блок питания, корпус и кулер — по одному на сборку")
         return list(lines.values())
 
-    def _evaluate(self, lines: list[_Line]) -> Evaluation:
+    def _evaluate(self, lines: list[_Line], computers: int = 1) -> Evaluation:
         products = [x.product for x in lines]
         offers = self.repo.offers_for([p.id for p in products])
         cards = {c.id: c for c in presenter.cards(self.repo, products)}
@@ -112,11 +112,11 @@ class BuildService:
             pinned = next((o for o in valid if o.id == line.offer_id), None)
             offer = pinned or (valid[0] if valid else None)
             if offer:
-                chosen[offer.store].append((offer.external_product_id, line.quantity))
+                chosen[offer.store].append((offer.external_product_id, line.quantity * computers))
             line_total = offer.price_kgs * line.quantity if offer else None
             total += line_total or 0
             for o in valid:
-                per_store[o.store].setdefault(line.product.id, (o.id, o.price_kgs * line.quantity))
+                per_store[o.store].setdefault(line.product.id, (o, line.quantity))
             out.append(BuildLine(
                 product=cards[line.product.id], quantity=line.quantity,
                 offer=presenter.offer_out(offer) if offer else None, pinned=pinned is not None,
@@ -125,21 +125,27 @@ class BuildService:
         report = self.compat.check([self.compat.component(x.product, x.quantity) for x in lines])
         return Evaluation(
             lines=out, total_kgs=total, unpriced=sum(x.offer is None for x in out),
-            store_totals=self._store_totals(per_store),
-            carts={s.slug: url for s, items in chosen.items() if s.integration_type in ADAPTERS
-                   and (url := ADAPTERS[s.integration_type].cart_url(items))},
+            store_totals=self._store_totals(per_store, computers),
+            carts={s.slug: url for s, items in chosen.items() if (url := self._cart(s, items))},
             compatibility=CompatibilityOut.model_validate(asdict(report)))
 
     @staticmethod
-    def _store_totals(per_store) -> list[StoreTotal]:
+    def _cart(store, items) -> str | None:
+        adapter = ADAPTERS.get(store.integration_type)
+        return adapter.cart_url(items) if adapter else None
+
+    @classmethod
+    def _store_totals(cls, per_store, computers: int) -> list[StoreTotal]:
         totals = [StoreTotal(store_slug=store.slug, store_name=store.name, covered=len(found),
-                             total_kgs=sum(price for _, price in found.values()),
-                             offers={product: offer for product, (offer, _) in found.items()})
+                             total_kgs=sum(o.price_kgs * n for o, n in found.values()),
+                             cart_url=cls._cart(store, [(o.external_product_id, n * computers)
+                                                        for o, n in found.values()]),
+                             offers={product: o.id for product, (o, _) in found.items()})
                   for store, found in per_store.items()]
         return sorted(totals, key=lambda s: (-s.covered, s.total_kgs))
 
-    def evaluate_items(self, items: list[BuildItemIn]) -> Evaluation:
-        return self._evaluate(self._lines(items))
+    def evaluate_items(self, items: list[BuildItemIn], computers: int = 1) -> Evaluation:
+        return self._evaluate(self._lines(items), computers)
 
     def evaluate_candidates(self, items, category, candidate_ids):
         chosen = [self.compat.component(x.product, x.quantity) for x in self._lines(items)]

@@ -18,10 +18,15 @@ export function splitByStore(lines: BuildLine[]): StoreOrder[] {
 
 const plain = (v: string | number) => kgs(v).replace(/\u00a0/g, " ");
 
-export function orderText(o: StoreOrder) {
-  return ["Здравствуйте! Хочу заказать комплектующие для ПК:", "",
+export interface OrderOptions { computers: number; company: boolean }
+
+export function orderText(o: StoreOrder, { computers, company }: OrderOptions = { computers: 1, company: false }) {
+  const many = computers > 1;
+  return [`Здравствуйте! ${company ? "Компании нужны" : "Нужны"} комплектующие для ПК${many ? `, одинаковых компьютеров: ${computers}` : ""}.`, "",
+    ...(many ? ["На один компьютер:"] : []),
     ...o.lines.map((l, i) => [`${i + 1}. ${l.product.name}${l.quantity > 1 ? `, ${l.quantity} шт.` : ""} (${plain(l.line_total_kgs!)})`, l.offer!.product_url].filter(Boolean).join("\n")),
-    "", `Итого: ${plain(o.total)}`, "Подскажите, всё ли есть в наличии и актуальна ли цена?"].join("\n");
+    "", `Примерно${many ? " за один" : ""}: ${plain(o.total)}`, ...(many ? [`Примерно за ${computers}: ${plain(o.total * computers)}`] : []),
+    `Подскажите, пожалуйста, окончательную цену и наличие.${company || many ? ` Возможна ли скидка ${company ? "для компании" : "на такое количество"}?` : ""}`].join("\n");
 }
 
 export const whatsappLink = (phone: string, text: string) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

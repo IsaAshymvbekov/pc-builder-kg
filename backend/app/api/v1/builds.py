@@ -9,11 +9,11 @@ from app.db.session import get_db
 from app.schemas.public import (
     BuildCreated,
     BuildIn,
-    BuildItemsIn,
     BuildOut,
     CandidatesIn,
     CandidateVerdict,
     CompatibilityOut,
+    EvaluateIn,
     Evaluation,
 )
 from app.services.builds import BuildService
@@ -24,8 +24,8 @@ EditToken = Annotated[str | None, Header(alias="X-Edit-Token")]
 
 
 @router.post("/evaluate", response_model=Evaluation, summary="Цены и совместимость без сохранения")
-def evaluate(data: BuildItemsIn, db: DB):
-    return BuildService(db).evaluate_items(data.items)
+def evaluate(data: EvaluateIn, db: DB):
+    return BuildService(db).evaluate_items(data.items, data.computers)
 
 
 @router.post("/candidates", response_model=dict[uuid.UUID, CandidateVerdict],

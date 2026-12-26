@@ -135,6 +135,10 @@ class BuildItemsIn(BaseModel):
     items: list[BuildItemIn] = Field(max_length=30)
 
 
+class EvaluateIn(BuildItemsIn):
+    computers: int = Field(1, ge=1, le=500, description="Сколько таких компьютеров. Влияет только на корзины")
+
+
 class CandidatesIn(BuildItemsIn):
     category: str
     candidate_ids: list[uuid.UUID] = Field(max_length=60)
@@ -178,6 +182,7 @@ class StoreTotal(BaseModel):
     store_slug: str
     store_name: str
     offers: dict[uuid.UUID, uuid.UUID] = Field(description="Товар -> предложение этого магазина")
+    cart_url: str | None = Field(description="Положить всё, что есть у магазина, в его корзину")
     covered: int
     total_kgs: Decimal
 

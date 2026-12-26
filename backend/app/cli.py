@@ -1,4 +1,4 @@
-"""python -m app.cli seed-stores | create-admin EMAIL | seed-demo | clear-demo"""
+"""python -m app.cli seed-stores | has-admin | create-admin EMAIL | seed-demo | clear-demo"""
 import getpass
 import os
 import sys
@@ -42,9 +42,12 @@ def seed_stores(db):
 
 def create_admin(db, email: str):
     from app.core.security import hash_password
-    password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Пароль (от 12 символов): ")
-    if len(password) < 12:
-        sys.exit("Пароль короче 12 символов")
+    password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass(
+        "Придумайте пароль (от 12 символов, при вводе не виден): ")
+    while len(password) < 12:
+        if "ADMIN_PASSWORD" in os.environ or not sys.stdin.isatty():
+            sys.exit("Пароль короче 12 символов")
+        password = getpass.getpass("Слишком короткий, нужно от 12 символов. Ещё раз: ")
     email = email.strip().lower()
     user = db.scalar(select(User).where(User.email == email)) or User(email=email)
     user.password_hash, user.role = hash_password(password), "admin"
@@ -58,6 +61,8 @@ def main():
     with get_sessionmaker()() as db:
         if args[0] == "seed-stores":
             seed_stores(db)
+        elif args[0] == "has-admin":
+            sys.exit(0 if db.scalar(select(User.id).where(User.role == "admin").limit(1)) else 1)
         elif args[0] == "create-admin" and len(args) == 2:
             create_admin(db, args[1])
         elif args[0] in ("seed-demo", "clear-demo"):

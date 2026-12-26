@@ -20,7 +20,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">{children}</main>
       <footer className="mt-12 border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-4 py-6 text-sm text-muted sm:px-6">
-          <p className="max-w-prose">Цены указаны в сомах. Перед покупкой проверьте цену и наличие на сайте магазина.</p>
+          <p className="max-w-prose">Цены в сомах, примерные: мы обновляем их не чаще раза в несколько часов. Окончательную цену и наличие подтверждает магазин.</p>
           <Link href="/admin" className="hover:text-ink">Для редакторов</Link>
         </div>
       </footer>

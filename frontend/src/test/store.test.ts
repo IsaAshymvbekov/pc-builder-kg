@@ -58,7 +58,13 @@ test("the order is split by shop, readable, and safe to put in a link", () => {
   expect(orders.map((o) => [o.name, o.total, o.lines.length])).toEqual([["B", 900, 1], ["A", 150, 2]]);
   const text = orderText(orders[1]!);
   expect(text).toContain("2. Деталь 3 & Co, 2 шт. (50 сом)\nhttps://a.kg/3");
-  expect(text).toContain("Итого: 150 сом");
+  expect(text).toContain("Примерно: 150 сом");
+  expect(text).toContain("окончательную цену");
+  expect(text).not.toContain("скидка");
+  const firm = orderText(orders[1]!, { computers: 10, company: true });
+  expect(firm).toContain("одинаковых компьютеров: 10");
+  expect(firm).toContain("Примерно за 10: 1 500 сом");
+  expect(firm).toContain("скидка для компании");
   expect(new URL(whatsappLink("996700123456", text)).searchParams.get("text")).toBe(text);
 });
 test("buying everything in one shop pins its offers, and back", () => {

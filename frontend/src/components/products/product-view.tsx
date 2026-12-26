@@ -10,6 +10,7 @@ import { kgs, specText } from "@/lib/format";
 import { useMeta } from "@/lib/hooks";
 import type { ProductDetail, ProductPage } from "@/lib/types";
 import { useBuild } from "@/stores/build";
+import { PRICE_NOTE } from "@/components/builder/summary";
 import { OffersTable } from "./offers-table";
 import { PriceSpread } from "./price-spread";
 import { ProductImage } from "./product-image";
@@ -55,6 +56,7 @@ export function ProductView({ slug }: { slug: string }) {
           </div>
         </header>
         <section><h2 className="text-xl font-semibold">Цены в магазинах</h2>
+          <p className="mt-1 text-sm text-muted">{PRICE_NOTE}</p>
           {p.offers.length ? <OffersTable offers={p.offers} chosen={item?.offer_id} onChoose={cat?.in_builder ? (o) => { add(p, { offer_id: o.id }); } : undefined} />
             : <div className="mt-4"><Notice title="Предложений нет">Ни один подключённый магазин сейчас не продаёт этот товар.</Notice></div>}</section>
         {p.offers.length > 0 && <section><h2 className="mb-4 text-xl font-semibold">История цены</h2><PriceHistory slug={slug} /></section>}
