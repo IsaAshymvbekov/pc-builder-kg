@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button, cx, ErrorNotice, Notice, Panel, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { ago, kgs } from "@/lib/format";
-import type { ProductPage } from "@/lib/types";
+import type { Product, ProductPage } from "@/lib/types";
 import { availabilityLabel, categoryOne, freshnessLabel } from "@/locales/ru";
 
 interface Dash { products: number; offers: number; active_stores: number; fresh: number; aging: number; stale: number; needs_review: number; errors_7d: number; last_sync_at: string | null }
@@ -51,13 +51,13 @@ function StoreCard({ s, admin }: { s: AStore; admin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-prose"><h3 className="font-semibold">{s.name}</h3><p className="text-sm text-muted">{STORE_STATUS[s.status]}. {s.last_sync_at ? `Обновлён ${ago(s.last_sync_at)}` : "Ещё не обновлялся"}</p>{s.status_note && <p className="mt-1 text-sm text-warn">{s.status_note}</p>}</div>
         {admin && <div className="flex flex-wrap gap-2">
-          {["feed", "gshop"].includes(s.integration_type) && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
+          {!["manual", "enter", "kivano", "itline"].includes(s.integration_type) && s.status !== "disabled" && <Button disabled={sync.isPending} onClick={() => sync.mutate()}>Обновить сейчас</Button>}
           {s.status === "active" ? <Button variant="ghost" onClick={() => patch.mutate({ status: "disabled" })}>Отключить</Button> : <Button variant="ghost" onClick={() => patch.mutate({ status: "active" })}>Включить</Button>}</div>}
       </div>
       {sync.isSuccess && <p role="status" className="text-sm text-ok">Обновление поставлено в очередь</p>}
       <Problem error={patch.error ?? sync.error} />
       <form className="flex flex-wrap items-center gap-3 text-sm" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); f.set("full_snapshot", f.has("full") ? "true" : "false"); f.delete("full"); upload.mutate(f); }}>
-        <input type="file" name="file" required accept=".csv,.xml,.yml" aria-label={`Прайс-лист ${s.name}`} className="max-w-64 file:mr-3 file:min-h-9 file:rounded-control file:border-0 file:bg-raised file:px-3 file:text-ink" />
+        <input type="file" name="file" required accept=".xlsx,.csv,.xml,.yml" aria-label={`Прайс-лист ${s.name}`} className="max-w-64 file:mr-3 file:min-h-9 file:rounded-control file:border-0 file:bg-raised file:px-3 file:text-ink" />
         <label className="flex items-center gap-2"><input type="checkbox" name="full" className="size-4 accent-accent" />Это весь ассортимент магазина</label>
         <Button type="submit" disabled={upload.isPending}>{upload.isPending ? "Загружаем…" : "Загрузить прайс-лист"}</Button>
       </form>
@@ -143,7 +143,46 @@ function Offers() {
 }
 
 interface Def { key: string; label: string; unit: string; kind: string; critical: boolean }
-function Specs() {
+function Pick({ label, category, exclude, onPick }: { label: string; category: string; exclude?: string; onPick: (p: Product) => void }) {
+  const [q, setQ] = useState("");
+  const found = useQuery({ queryKey: ["admin-pick", category, q], queryFn: () => api<ProductPage>(`/products?category=${category}&page_size=8&q=${encodeURIComponent(q)}`), enabled: q.trim().length > 1 });
+  return <div className="max-w-md"><input value={q} onChange={(e) => setQ(e.target.value)} aria-label={label} placeholder={label} className="field" />
+    {q && <ul className="mt-2 divide-y divide-line">{found.data?.items.filter((x) => x.id !== exclude).map((x) => <li key={x.id}><button type="button" className="w-full py-2.5 text-left text-sm hover:text-link" onClick={() => { onPick(x); setQ(""); }}>{x.name}</button></li>)}</ul>}</div>;
+}
+
+function Merge({ product, onDone }: { product: Product; onDone: () => void }) {
+  const [into, setInto] = useState<Product | null>(null);
+  const merge = useAction(() => api(`/admin/products/${product.id}/merge`, { body: { into_product_id: into!.id } }).then(onDone));
+  return (
+    <section className="mt-8 border-t border-line pt-6"><h3 className="font-semibold">Это дубль другого товара</h3>
+      <p className="mb-3 mt-1 max-w-prose text-sm text-muted">Предложения, история цен и сборки перейдут к выбранному товару. Старая ссылка будет вести на него. Отменить объединение нельзя.</p>
+      <Pick label="Какой товар оставить" category={product.category} exclude={product.id} onPick={setInto} />
+      {into && <div className="mt-3 rounded-control bg-raised p-4 text-sm"><p>«{product.name}» исчезнет из каталога, останется «{into.name}».</p>
+        <div className="mt-3 flex gap-2"><Button variant="primary" disabled={merge.isPending} onClick={() => merge.mutate()}>Объединить</Button><Button variant="ghost" onClick={() => setInto(null)}>Отмена</Button></div></div>}
+      <Problem error={merge.error} /></section>
+  );
+}
+
+interface Support { cpu_id: string; cpu_name: string; supported: boolean; min_bios_version: string | null; source_url: string | null }
+function CpuSupport({ board }: { board: Product }) {
+  const [cpu, setCpu] = useState<Product | null>(null);
+  const save = useAction((body: Record<string, unknown>) => api(`/admin/products/${board.id}/cpu-support`, { method: "PUT", body }).then(() => setCpu(null)));
+  return (
+    <section className="mt-8 border-t border-line pt-6"><h3 className="font-semibold">Какие процессоры поддерживает плата</h3>
+      <p className="mb-3 mt-1 max-w-prose text-sm text-muted">Перенесите сюда строки из списка CPU Support на сайте производителя. Эти данные важнее общей таблицы чипсетов.</p>
+      <Load<Support[]> path={`/products/${board.id}/cpu-support`}>{(d) => <ul className="mb-3 divide-y divide-line text-sm">{d.map((r) => <li key={r.cpu_id} className="flex justify-between gap-4 py-2"><span>{r.cpu_name}</span><span className={r.supported ? "text-ok" : "text-bad"}>{r.supported ? (r.min_bios_version ? `Нужен BIOS ${r.min_bios_version}` : "Поддерживается") : "Не поддерживается"}</span></li>)}</ul>}</Load>
+      <Pick label="Найти процессор" category="cpu" onPick={setCpu} />
+      {cpu && <form className="mt-3 grid max-w-xl gap-3 text-sm" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save.mutate({ cpu_id: cpu.id, supported: f.get("supported") === "yes", min_bios_version: f.get("bios") || null, source_url: f.get("source") }); }}>
+        <p className="font-medium">{cpu.name}</p>
+        <select name="supported" aria-label="Поддержка" className="field"><option value="yes">Есть в списке поддержки</option><option value="no">Нет в списке поддержки</option></select>
+        <input name="bios" aria-label="Минимальная версия BIOS" placeholder="Минимальная версия BIOS, если указана" className="field" />
+        <input name="source" type="url" required aria-label="Страница производителя" placeholder="Ссылка на страницу производителя" className="field" />
+        <Button type="submit" variant="primary" disabled={save.isPending}>Сохранить</Button></form>}
+      <Problem error={save.error} /></section>
+  );
+}
+
+function Specs({ admin }: { admin: boolean }) {
   const [q, setQ] = useState(""), [id, setId] = useState<string | null>(null);
   const found = useQuery({ queryKey: ["admin-search", q], queryFn: () => api<ProductPage>(`/search?q=${encodeURIComponent(q)}`), enabled: q.trim().length > 1 });
   const p = found.data?.items.find((x) => x.id === id);
@@ -160,11 +199,13 @@ function Specs() {
           <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">{(schema[p.category] ?? []).map((d) => <label key={d.key}><span className={cx("mb-1 block", d.critical ? "font-medium" : "text-muted")}>{d.label}{d.unit && `, ${d.unit}`}</span><input name={d.key} defaultValue={value(d.key)} placeholder={d.kind === "bool" ? "да или нет" : d.kind === "list" ? "через запятую" : ""} className="field" /></label>)}
             <label className="sm:col-span-2 lg:col-span-3"><span className="mb-1 block text-muted">Страница производителя, откуда взяты данные</span><input name="source_url" type="url" className="field" /></label></div>
           <Button type="submit" variant="primary" className="mt-4" disabled={save.isPending}>Сохранить характеристики</Button>{save.isSuccess && <span role="status" className="ml-3 text-sm text-ok">Сохранено</span>}<Problem error={save.error} /></form>; }}</Load>}
+      {p?.category === "motherboard" && <CpuSupport key={`c${p.id}`} board={p} />}
+      {p && admin && <Merge key={`m${p.id}`} product={p} onDone={() => setId(null)} />}
     </div>
   );
 }
 
-const TABS = [["stores", "Магазины"], ["review", "На проверку"], ["runs", "Обновления"], ["offers", "Предложения"], ["specs", "Характеристики"]] as const;
+const TABS = [["stores", "Магазины"], ["review", "На проверку"], ["runs", "Обновления"], ["offers", "Предложения"], ["specs", "Товары"]] as const;
 
 export function Admin() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("stores");
@@ -178,7 +219,7 @@ export function Admin() {
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold tracking-tight">Управление</h1><div className="flex items-center gap-2 text-sm text-muted">{me.data!.email}<Button variant="ghost" onClick={() => logout.mutate()}>Выйти</Button></div></div>
       <Load<Dash> path="/dashboard">{(d) => <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">{([["Товары", d.products], ["Предложения", d.offers], ["Свежие цены", d.fresh], ["Устаревшие цены", d.stale], ["Ждут проверки", d.needs_review], ["Активные магазины", d.active_stores], ["Ошибки за 7 дней", d.errors_7d], ["Последнее обновление", d.last_sync_at ? ago(d.last_sync_at) : "не было"]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="mt-0.5 font-semibold tabular-nums">{v}</dd></div>)}</dl>}</Load>
       <Panel className="mt-8 px-4 pb-6 sm:px-6"><div role="tablist" aria-label="Разделы" className="flex overflow-x-auto border-b border-line">{TABS.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("whitespace-nowrap border-b-2 px-3 py-4 text-sm font-medium", tab === k ? "border-link" : "border-transparent text-muted hover:text-ink")}>{l}</button>)}</div>
-        <div role="tabpanel">{tab === "stores" ? <Stores admin={me.data!.role === "admin"} /> : tab === "runs" ? <Runs /> : tab === "offers" ? <Offers /> : tab === "specs" ? <Specs />
+        <div role="tabpanel">{tab === "stores" ? <Stores admin={me.data!.role === "admin"} /> : tab === "runs" ? <Runs /> : tab === "offers" ? <Offers /> : tab === "specs" ? <Specs admin={me.data!.role === "admin"} />
           : <Load<{ items: Review[]; total: number }> path="/products/review">{(d) => d.total ? <ul>{d.items.map((r) => <ReviewCard key={r.offer_id} r={r} />)}</ul> : <p className="py-6 text-muted">Всё разобрано.</p>}</Load>}</div></Panel>
     </>
   );

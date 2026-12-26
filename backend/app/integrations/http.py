@@ -14,9 +14,10 @@ MAX_BYTES = 50 * 1024 * 1024
 
 
 class PoliteClient:
-    def __init__(self, *, min_delay: float = 2.0, retries: int = 3, transport=None, sleep=time.sleep):
+    def __init__(self, *, min_delay: float = 2.0, retries: int = 3, timeout: float = 30,
+                 transport=None, sleep=time.sleep):
         self.user_agent = get_settings().crawler_user_agent
-        self._client = httpx.Client(timeout=httpx.Timeout(30, connect=10), transport=transport,
+        self._client = httpx.Client(timeout=httpx.Timeout(timeout, connect=15), transport=transport,
                                     follow_redirects=True, headers={"User-Agent": self.user_agent})
         self._min_delay, self._retries, self._sleep = min_delay, retries, sleep
         self._robots: dict[str, Robots] = {}

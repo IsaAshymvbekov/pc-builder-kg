@@ -15,7 +15,7 @@ from app.models import (
     Store,
 )
 from app.repositories.catalog import freshness
-from app.schemas.admin import AdminOffer, CandidateOut, Dashboard, ReviewItem, RunOut
+from app.schemas.admin import AdminOffer, CandidateOut, CpuSupportOut, Dashboard, ReviewItem, RunOut
 
 
 class AdminService:
@@ -102,6 +102,13 @@ class AdminService:
             price_kgs=o.price_kgs, availability=o.availability_status, freshness=freshness(o),
             last_checked_at=o.last_checked_at, is_hidden=o.is_hidden, match_status=o.match_status,
             match_method=o.match_method) for o in rows], total
+
+    def cpu_support(self, motherboard_id) -> list[CpuSupportOut]:
+        t = CpuMotherboardSupport
+        rows = self.db.execute(select(t, Product).join(Product, Product.id == t.cpu_id)
+                               .where(t.motherboard_id == motherboard_id).order_by(Product.normalized_name))
+        return [CpuSupportOut(cpu_id=cpu.id, cpu_name=cpu.name, supported=r.supported,
+                              min_bios_version=r.min_bios_version, source_url=r.source_url) for r, cpu in rows]
 
     def set_cpu_support(self, motherboard: Product, cpu: Product, supported, min_bios, source_url):
         if motherboard.category != "motherboard" or cpu.category != "cpu":

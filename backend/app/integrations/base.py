@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.catalog.identity import canonical_brand, cpu_series, detect_brand, strip_brand
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, normalize_value
+from app.catalog.title_facts import facts_from_title, guess_category, mpn_from_title, short_model
 from app.compatibility.platforms import platform_facts
 
 
@@ -155,11 +156,12 @@ class StoreAdapter(ABC):
         if not price:
             raise ListingError(f"Нет цены у «{raw.title}»", raw.url)
         old = parse_money(raw.old_price)
-        category = raw.category if raw.category in CATEGORIES else None
+        category = raw.category if raw.category in CATEGORIES else guess_category(raw.title)
+        raw.mpn = raw.mpn or mpn_from_title(raw.title)
         brand = canonical_brand(raw.brand) or detect_brand(raw.title)
         model = (raw.model or "").strip() or None
         if brand:
-            model = strip_brand(model or raw.title, brand)[:200] or None
+            model = strip_brand(model or short_model(raw.title), brand)[:200] or None
         specs, errors = {}, []
         for key, value in raw.specs.items():
             spec = SPEC_INDEX.get(category or "", {}).get(key)
@@ -170,6 +172,9 @@ class StoreAdapter(ABC):
                 specs[key] = normalize_value(spec, value)
             except ValueError as e:
                 errors.append(str(e))
+        for key, value in facts_from_title(category, raw.title).items():
+            if key not in specs:
+                specs[key] = normalize_value(SPEC_INDEX[category][key], value)
         if category == "cpu" and "series" not in specs and (s := cpu_series(model or raw.title)):
             specs["series"] = s
         for key, value in platform_facts(category, specs).items():

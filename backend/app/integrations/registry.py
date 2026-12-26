@@ -1,4 +1,5 @@
 from app.integrations.base import IntegrationError, StoreAdapter
+from app.integrations.delta.adapter import DeltaAdapter
 from app.integrations.enter.adapter import EnterAdapter
 from app.integrations.feed.adapter import FeedAdapter
 from app.integrations.gshop.adapter import GshopAdapter
@@ -7,7 +8,8 @@ from app.integrations.kivano.adapter import KivanoAdapter
 from app.integrations.manual.adapter import ManualAdapter
 
 ADAPTERS: dict[str, type[StoreAdapter]] = {
-    a.slug: a for a in (FeedAdapter, ManualAdapter, GshopAdapter, EnterAdapter, KivanoAdapter, ItlineAdapter)}
+    a.slug: a for a in (FeedAdapter, ManualAdapter, GshopAdapter, DeltaAdapter, EnterAdapter, KivanoAdapter,
+                        ItlineAdapter)}
 # Types that have nothing to run on a schedule.
 UNSCHEDULED = ("manual", "enter", "kivano", "itline")
 

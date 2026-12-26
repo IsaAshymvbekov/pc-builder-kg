@@ -95,6 +95,13 @@ def run(p, name, viewport):
         page.get_by_role("button", name="Войти").click()
         expect(page.get_by_role("heading", name="Управление")).to_be_visible(); shot("admin")
         page.get_by_role("tab", name="На проверку").click(); expect(page.get_by_role("tabpanel").get_by_role("heading").first).to_be_visible(); shot("review")
+        # Fill a board's CPU list, and see it reach the public verdict.
+        page.get_by_role("tab", name="Товары").click()
+        page.get_by_label("Найти товар").fill("B650M WiFi"); page.get_by_role("button", name="Ala-Too B650M WiFi").click()
+        page.get_by_label("Найти процессор").fill("9700X"); page.get_by_role("button", name="AMD Ryzen 7 9700X").click()
+        page.get_by_label("Минимальная версия BIOS").fill("F7"); page.get_by_label("Страница производителя").last.fill("https://example.com/cpu")
+        page.get_by_role("button", name="Сохранить", exact=True).click()
+        expect(page.get_by_text("Нужен BIOS F7")).to_be_visible(); shot("board")
     assert not problems, problems
     b.close(); print(name, "ok")
 

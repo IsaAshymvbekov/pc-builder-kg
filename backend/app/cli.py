@@ -13,8 +13,10 @@ PENDING = "pending_verification"
 STORES = [
     dict(slug="gshop", name="G-SHOP", website_url="https://gshop.kg", whatsapp="996995777727", status="active",
          integration_config={"trusted_names": True, "delay_seconds": 2}, fresh_hours=24, stale_hours=48),
+    dict(slug="delta", name="Delta.kg", website_url="https://www.delta.kg", whatsapp="996557540202", status="active",
+         integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
     dict(slug="enter", name="Enter.kg", website_url="https://enter.kg", whatsapp="996700611300", status=PENDING,
-         integration_config={}, fresh_hours=24, stale_hours=72),
+         integration_config={"trusted_names": True}, fresh_hours=24, stale_hours=72),
     dict(slug="kivano", name="Kivano", website_url="https://www.kivano.kg", whatsapp="996555960077", status=PENDING,
          integration_config={}, fresh_hours=6, stale_hours=24),
     dict(slug="itline", name="ITLine", website_url=None, whatsapp=None, status=PENDING, integration_config={},

@@ -174,3 +174,18 @@ def test_only_due_feeds_are_scheduled(db, shop, sync):
     sync(s, [gpu()])
     assert due_stores(db) == []
     assert db.scalar(select(Store)).last_sync_at
+
+
+def test_board_cpu_list_reaches_the_verdict(admin_client, db):
+    demo.seed(db)
+    c = admin_client
+    board, cpu = find(c, "motherboard", "B650M"), find(c, "cpu", "9700X")
+    url = f"/api/v1/admin/products/{board['id']}/cpu-support"
+    body = {"cpu_id": cpu["id"], "supported": True, "min_bios_version": "F7", "source_url": "https://example.com"}
+    assert c.put(url, json=body).status_code == 204
+    assert c.put(url, json=body | {"supported": False}).status_code == 204  # same pair: updated, not duplicated
+    assert [r["supported"] for r in c.get(url).json()] == [False]
+    ev = c.post("/api/v1/builds/evaluate", json={"items": [{"product_id": board["id"]}, {"product_id": cpu["id"]}]}).json()
+    assert ev["compatibility"]["status"] == "incompatible"
+    old_xls = c.post(f"/api/v1/admin/stores/{c.get('/api/v1/admin/stores').json()[0]['id']}/import", files={"file": ("a.xls", b"x")})
+    assert old_xls.status_code == 422 and ".xlsx" in old_xls.json()["error"]["message"]

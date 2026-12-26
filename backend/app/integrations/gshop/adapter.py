@@ -7,31 +7,21 @@ product page carries schema.org Product data with price, stock and condition. Te
 """
 import json
 import re
-from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 
 from bs4 import BeautifulSoup
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
-from app.integrations.base import (
-    AccessNotPermitted,
-    HealthStatus,
-    IntegrationError,
-    ListingError,
-    RawListing,
-    StoreAdapter,
-    Unchanged,
-)
-from app.integrations.http import PoliteClient
+from app.catalog.title_facts import plugs
+from app.integrations.base import IntegrationError, ListingError, RawListing
+from app.integrations.crawl import CrawlingAdapter
 
 BASE = "https://gshop.kg"
 CATEGORIES = {"components-cpu": "cpu", "components-motherboard": "motherboard", "components-ram": "ram",
               "components-gpu": "gpu", "components-ssd": "ssd", "components-hdd": "hdd", "components-psu": "psu",
               "components-case": "case", "components-cooler-air": "cooler", "components-cooler-liquid": "cooler",
               "components-fans": "fan"}
-REREAD_AFTER = timedelta(hours=20)
-MAX_FAILURES = 10  # in a row: the site is down, stop asking
 
 
 def listed_slugs(html: str) -> list[str]:
@@ -117,20 +107,13 @@ def to_specs(category: str, f: dict[str, str], title: str) -> dict[str, str | No
     if category == "gpu":
         chip = re.sub(r"^(GeForce|Radeon|Intel)\s+", "", first("Видеочип") or "")
         size = re.search(r"([\d.,]+)\s*[x×]\s*[\d.,]+\s*[x×]\s*([\d.,]+)", first("Размеры (Д x Ш x Т)") or "")
-        plug = first("Дополнительное питание") or ""
-        # "у большинства моделей..." describes a family, not this card.
-        exact = plug and not re.search(r"большинств|част|зависит|или", plug)
-        eights = sum(int(n or 1) for n in re.findall(r"(?:(\d)\s*[x×]\s*)?\b[68]\s*pin", plug))
-        none = plug.lower().startswith(("не требует", "нет"))
         memory = first("Видеопамять") or ""
         return {"gpu_chip": chip or None, "gpu_vendor": first("Видеочип/2"), "vram_gb": _num(memory),
                 "memory_type": memory if len(re.findall(r"DDR\d", memory)) == 1 else None,
                 "length_mm": size[1] if size else None, "thickness_mm": size[2] if size else None,
                 "board_power": _num(first("Потребление")),
                 "recommended_psu": _num(first("Совместимость: Блок питания")),
-                "pcie_16pin": ("1" if re.search(r"16\s*pin", plug) else "0") if exact else None,
-                "pcie_8pin": "0" if exact and (none or re.fullmatch(r"\D*16\s*pin.*", plug)) else
-                str(eights) if exact and eights else None}
+                **plugs(first("Дополнительное питание"))}
     if category in ("ssd", "hdd"):
         bus = f"{first('Интерфейс', 'PCIe', 'Форм-фактор') or ''}" + (" PCIe" if f.get("PCIe") else "")
         shape = first("Форм-фактор") or ("M.2" if f.get("Ключ M.2") or f.get("PCIe") else None)
@@ -188,69 +171,18 @@ def parse_product(html: str, slug: str, category: str) -> RawListing:
         specs={k: v for k, v in to_specs(category, facts, data["name"]).items() if v})
 
 
-class GshopAdapter(StoreAdapter):
+class GshopAdapter(CrawlingAdapter):
     slug = "gshop"
 
-    def __init__(self, config=None, *, client: PoliteClient | None = None):
-        super().__init__(config)
-        self._client = client or PoliteClient(min_delay=float(self.config.get("delay_seconds", 2)))
-        self._checked: dict[str, datetime] = {}
+    def changed_at(self):
+        return sitemap_dates(self._client.get(f"{BASE}/sitemap-products.xml").content)
 
-    def prime(self, checked):
-        self._checked = checked
-
-    def _listing(self) -> Iterator[tuple[str, str]]:
-        seen = set()
+    def listing(self):
         for path, category in CATEGORIES.items():
             slugs = listed_slugs(self._client.get(f"{BASE}/category/components/{path}").text)
             if not slugs:  # a silent empty list would look like the whole shelf was sold out
                 raise IntegrationError(f"Раздел {path} пуст: похоже, сайт изменился")
-            for slug in slugs:
-                if slug not in seen:
-                    seen.add(slug)
-                    yield slug, category
+            yield from ((slug, category) for slug in slugs)
 
-    def _due(self, slug: str, changed: dict[str, datetime]) -> bool:
-        last = self._checked.get(slug)
-        return last is None or datetime.now(UTC) - last > REREAD_AFTER or changed.get(slug, last) > last
-
-    def fetch_products(self):
-        changed, failures = sitemap_dates(self._client.get(f"{BASE}/sitemap-products.xml").content), 0
-        for slug, category in list(self._listing()):
-            if not self._due(slug, changed):
-                yield Unchanged(slug)
-                continue
-            try:
-                item = parse_product(self._client.get(f"{BASE}/product/{slug}").text, slug, category)
-                failures = 0
-            except ListingError as e:
-                yield Unchanged(slug)
-                yield e
-                continue
-            except AccessNotPermitted:
-                raise
-            except IntegrationError as e:
-                failures += 1
-                if failures >= MAX_FAILURES:
-                    raise
-                yield Unchanged(slug)
-                yield ListingError(str(e), f"{BASE}/product/{slug}")
-                continue
-            # Used parts are one-offs without a model code: they would only clog the review queue.
-            if item.condition == "new" or self.config.get("include_used"):
-                yield item
-
-    def fetch_product_details(self, listing):
-        return parse_product(self._client.get(f"{BASE}/product/{listing.external_id}").text, listing.external_id,
-                             listing.category)
-
-    def check_availability(self, external_id):
-        page = parse_product(self._client.get(f"{BASE}/product/{external_id}").text, external_id, "fan")
-        return page.availability or "unknown"
-
-    def health_check(self):
-        try:
-            n = len(listed_slugs(self._client.get(f"{BASE}/category/components/components-cpu").text))
-            return HealthStatus(n > 0, f"Каталог читается, процессоров: {n}" if n else "Список товаров не найден")
-        except IntegrationError as e:
-            return HealthStatus(False, str(e))
+    def read(self, slug, category):
+        return parse_product(self._client.get(f"{BASE}/product/{slug}").text, slug, category)

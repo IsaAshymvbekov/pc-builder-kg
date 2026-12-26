@@ -16,16 +16,21 @@ BRANDS = {
     "Zalman": ["zalman"], "Arctic": ["arctic"], "Noctua": ["noctua"], "NZXT": ["nzxt"],
     "Fractal Design": ["fractal design", "fractal"], "Lian Li": ["lian li", "lian-li"],
     "ID-Cooling": ["id-cooling", "id cooling"], "Thermalright": ["thermalright"], "FSP": ["fsp"],
-    "Montech": ["montech"], "GameMax": ["gamemax"], "1stPlayer": ["1stplayer"], "PCCooler": ["pccooler"],
+    "Montech": ["montech"], "GameMax": ["gamemax"], "1stPlayer": ["1stplayer"], "PCCooler": ["pccooler", "pc cooler"],
+    "Hikvision": ["hikvision", "hiksemi"], "Sigma": ["sigma"], "Aeromax": ["aeromax"], "KFA2": ["kfa2"],
+    "Galax": ["galax"], "Maxsun": ["maxsun"], "Ardor Gaming": ["ardor gaming", "ardor"], "DEXP": ["dexp"],
+    "Lexar": ["lexar"], "KIOXIA": ["kioxia"], "Jungle Leopard": ["jungle leopard"], "Xilence": ["xilence"],
 }
 _ALIASES = sorted(((a, b) for b, al in BRANDS.items() for a in al), key=lambda x: -len(x[0]))
 
 _KIND = (
     r"видеокарта|процессор|материнская плата|системная плата|оперативная память|модуль памяти|"
     r"блок питания|корпус|кулер|накопитель|твердотельный|жесткий диск|жёсткий диск|вентилятор|"
-    r"система охлаждения|для процессора|для пк|graphics card|video card|processor|motherboard")
+    r"система охлаждения|для процессора|для пк|graphics card|video card|vga card|processor|motherboard|"
+    r"система жидкостного охлаждения|cpu water cooler|cpu cooler|ssd диск")
 _KIND_RE = re.compile(rf"\b({_KIND})\b", re.I)
-_NOISE = re.compile(rf"\b({_KIND}|geforce|radeon|nvidia|новый|new)\b", re.I)
+_NOISE = re.compile(rf"\b({_KIND}|geforce|radeon|nvidia|новый|new|"
+                    r"alder lake|raptor lake|comet lake|rocket lake|arrow lake)\b", re.I)
 _OEM = re.compile(r"\b(oem|tray)\b", re.I)
 # Tokens that make two near-identical names different products.
 _VARIANT = {"ti", "super", "xt", "xtx", "gre", "oc", "box", "oem", "wifi", "ax", "d4", "d5", "ddr4", "ddr5",

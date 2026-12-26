@@ -78,7 +78,7 @@ def test_yml_feed_end_to_end(db):
     run = SyncService(db).run(store, adapter)
     offer = db.scalar(select(ProductOffer))
     assert run.products_found == 2 and run.errors_count == 1  # kettle skipped, USD refused
-    assert offer.product.specs[0].value == 199 and offer.product_url == "https://shop.kg/a1"
+    assert {x.key: x.value for x in offer.product.specs}["length_mm"] == 199 and offer.product_url == "https://shop.kg/a1"
 
 
 def test_csv_with_cp1251_and_semicolons():
@@ -91,7 +91,7 @@ def test_csv_with_cp1251_and_semicolons():
 
 
 def test_csv_without_columns():
-    with pytest.raises(IntegrationError, match="price_kgs"):
+    with pytest.raises(IntegrationError, match="заголовков"):
         list(FeedAdapter(content=b"external_id,title\n1,x").fetch_products())
 
 
@@ -141,7 +141,7 @@ def test_retry_then_give_up_and_403_is_final():
 
 def test_pending_stores_never_pretend(db):
     seed_stores(db)
-    for store in db.scalars(select(Store).where(Store.slug != "gshop")):
+    for store in db.scalars(select(Store).where(Store.status == "pending_verification")):
         assert store.status == "pending_verification" and store.status_note
         adapter = build_adapter(store.integration_type)
         assert not adapter.health_check().ok
@@ -155,5 +155,5 @@ def test_core_does_not_know_any_shop():
     import pathlib
     root = pathlib.Path(__file__).parents[1] / "app"
     offenders = [str(f) for f in root.rglob("*.py") if "integrations" not in f.parts and f.name != "cli.py"
-                 and any(w in f.read_text().lower() for w in ("enter.kg", "kivano", "itline", "gshop", "g-shop"))]
+                 and any(w in f.read_text().lower() for w in ("enter.kg", "kivano", "itline", "gshop", "g-shop", "delta.kg"))]
     assert not offenders

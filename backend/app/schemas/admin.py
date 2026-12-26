@@ -156,6 +156,14 @@ class CpuSupportIn(BaseModel):
     source_url: str = Field(pattern=r"^https?://")
 
 
+class CpuSupportOut(BaseModel):
+    cpu_id: uuid.UUID
+    cpu_name: str
+    supported: bool
+    min_bios_version: str | None
+    source_url: str | None
+
+
 class MergeIn(BaseModel):
     into_product_id: uuid.UUID
 

@@ -23,6 +23,7 @@ from app.schemas.admin import (
     AdminStore,
     AuditOut,
     CpuSupportIn,
+    CpuSupportOut,
     Dashboard,
     HiddenIn,
     LoginIn,
@@ -151,7 +152,10 @@ async def import_file(store_id: uuid.UUID, db: DB, user: Editor, file: Annotated
     content = await file.read(MAX_UPLOAD + 1)
     if len(content) > MAX_UPLOAD:
         raise Invalid("Файл больше 20 МБ")
-    fmt = "yml" if (file.filename or "").lower().endswith((".xml", ".yml")) else "csv"
+    ext = (file.filename or "").lower().rsplit(".", 1)[-1]
+    if ext == "xls":
+        raise Invalid("Старый формат .xls не поддерживается. Откройте файл в Excel и сохраните как .xlsx")
+    fmt = {"xml": "yml", "yml": "yml", "xlsx": "xlsx"}.get(ext, "csv")
 
     def work():
         store = AdminService(db).store(store_id)
@@ -235,6 +239,11 @@ def update_specs(product_id: uuid.UUID, data: SpecsIn, db: DB, user: Editor):
     audit(db, user, "product.specs", "product", product.id, changed=changed, source=data.source)
     db.commit()
     return {"changed": changed}
+
+
+@router.get("/products/{motherboard_id}/cpu-support", response_model=list[CpuSupportOut])
+def list_cpu_support(motherboard_id: uuid.UUID, db: DB):
+    return AdminService(db).cpu_support(motherboard_id)
 
 
 @router.put("/products/{motherboard_id}/cpu-support", status_code=204)

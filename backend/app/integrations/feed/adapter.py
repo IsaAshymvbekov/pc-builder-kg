@@ -14,6 +14,7 @@ from defusedxml.common import DefusedXmlException
 
 from app.catalog.registry import CATEGORIES, SPECS
 from app.integrations.base import HealthStatus, IntegrationError, ListingError, RawListing, StoreAdapter
+from app.integrations.feed.table import parse_rows, parse_xlsx
 from app.integrations.http import PoliteClient
 
 CSV_REQUIRED = {"external_id", "title", "price_kgs"}
@@ -21,16 +22,17 @@ CSV_FIELDS = ["external_id", "title", "category", "brand", "model", "mpn", "gtin
               "availability", "condition", "url", "image_url", "sku"]
 
 
-def parse_csv(content: bytes) -> Iterator[RawListing | ListingError]:
+def parse_csv(content: bytes, config: dict | None = None) -> Iterator[RawListing | ListingError]:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("cp1251", errors="replace")  # Excel on Windows
     head = text.split("\n", 1)[0]
-    reader = csv.DictReader(io.StringIO(text), delimiter=";" if head.count(";") > head.count(",") else ",")
-    missing = CSV_REQUIRED - set(reader.fieldnames or [])
-    if missing:
-        raise IntegrationError(f"В CSV нет обязательных колонок: {', '.join(sorted(missing))}")
+    delimiter = max(";,\t", key=head.count)
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    if not CSV_REQUIRED <= set(reader.fieldnames or []):  # not our template: read it like a human price list
+        yield from parse_rows(csv.reader(io.StringIO(text), delimiter=delimiter), config or {})
+        return
     for n, row in enumerate(reader, start=2):
         def get(k, row=row):
             return (row.get(k) or "").strip() or None
@@ -109,9 +111,12 @@ class FeedAdapter(StoreAdapter):
 
     def fetch_products(self):
         content = self._load()
-        if self.config.get("format", "csv") == "yml":
+        fmt = self.config.get("format", "csv")
+        if fmt == "yml":
             return parse_yml(content, self.config)
-        return parse_csv(content)
+        if fmt == "xlsx":
+            return parse_xlsx(content, self.config)
+        return parse_csv(content, self.config)
 
     def fetch_product_details(self, listing):
         return listing  # a feed already carries everything it has
