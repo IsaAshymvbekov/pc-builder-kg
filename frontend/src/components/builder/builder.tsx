@@ -124,7 +124,7 @@ export function Builder() {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-3xl font-bold tracking-tight">{current ? current.title : "Конфигуратор"}</h1>
-          {!items.length && <p className="mt-2 text-muted">Начните с любой детали. Дальше мы сузим выбор до того, что к ней подходит.</p>}</div>
+          {!items.length && <p className="mt-2 text-muted">Начните с любой детали. Дальше мы сузим выбор до того, что к ней подходит. Или <Link href="/auto-build" className="text-link">назовите бюджет</Link>, и мы соберём за вас.</p>}</div>
         {items.length > 0 && <Button variant="ghost" onClick={() => { if (confirm("Убрать все детали из сборки?")) clear(); }}>Начать заново</Button>}
       </div>
       {error && <div className="mb-6"><ErrorNotice error={error} retry={() => refetch()} /></div>}

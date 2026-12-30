@@ -43,6 +43,11 @@ export interface Evaluation {
   lines: BuildLine[]; total_kgs: string; unpriced: number; carts: Record<string, string>;
   store_totals: { store_slug: string; store_name: string; cart_url: string | null; offers: Record<string, string>; covered: number; total_kgs: string }[]; compatibility: Compatibility;
 }
+export interface AutoPlan {
+  style: string; title: string; summary: string; evaluation: Evaluation;
+  parts: { product_id: string; offer_id: string | null; quantity: number; reason: string }[];
+}
+export interface AutoBuild { plans: AutoPlan[]; closest: AutoPlan | null; problem: string | null; advice: string[] }
 export interface SavedBuild {
   id: string; title: string; share_token: string; saved_total_kgs: string; created_at: string; updated_at: string;
   evaluation: Evaluation;

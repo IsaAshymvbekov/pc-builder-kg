@@ -132,6 +132,7 @@ def facts_from_title(category: str | None, title: str) -> dict[str, str]:
             out |= {"form_factor": "2.5", "interface": "SATA"}
     elif category == "psu":
         put("wattage", r"\b(\d{3,4})\s?(?:W|Вт)\b")
+        put("efficiency_rating", r"(80\s?(?:\+|plus)(?:\s?(?:white|bronze|silver|gold|platinum|titanium))?)")
     elif category == "cooler":
         liquid = re.search(r"жидкост|водян|water cool|\bсжо\b|liquid", t, re.I)
         out["cooler_type"] = "жидкостный" if liquid else "воздушный"

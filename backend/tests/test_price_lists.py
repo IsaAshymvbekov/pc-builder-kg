@@ -58,7 +58,8 @@ def test_part_number_from_title(title, want):
     ("cooler", RT400, dict(cooler_type="воздушный", tdp_rating="235", supported_sockets="AM4,AM5,LGA1151,LGA1200,LGA1700,LGA1851")),
     ("cooler", "CPU Water Cooler MSI MAG CORELIQUID A13 360, LGA 1700/1851/AM5/AM4, 3*120mm FAN, TDP 250-280W",
      dict(cooler_type="жидкостный", radiator_size="360", tdp_rating="280", supported_sockets="AM4,AM5,LGA1700,LGA1851")),
-    ("psu", "Блок питания 400W PC Cooler P1-AF400-N1H 230V", dict(wattage="400"))])
+    ("psu", "Блок питания 400W PC Cooler P1-AF400-N1H 230V", dict(wattage="400")),
+    ("psu", "Блок питания DeepCool PK650D 650W 80 PLUS Bronze", dict(wattage="650", efficiency_rating="80 PLUS Bronze"))])
 def test_title_facts(category, title, want):
     assert facts_from_title(category, title) == want
 

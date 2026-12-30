@@ -11,6 +11,7 @@
 | GET | `/products/{id или slug}` и `/offers`, `/price-history` | Товар |
 | POST | `/builds/evaluate` | Цены и совместимость без сохранения |
 | POST | `/builds/candidates` | Подойдёт ли каждый товар к сборке |
+| POST | `/auto-build/generate` | Подбор по бюджету: `budget_kgs, purpose, resolution, cpu_brand, gpu_brand, upgradable, store_slug`. До трёх планов, либо `problem` и `closest` |
 | POST | `/builds` | Сохранить. `edit_token` возвращается один раз |
 | GET | `/builds/shared/{share_token}` | Открыть по ссылке |
 | GET, PUT, DELETE | `/builds/{id}` | Нужен заголовок `X-Edit-Token` |

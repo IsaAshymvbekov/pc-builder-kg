@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.v1 import admin, builds, catalog
+from app.api.v1 import admin, auto_build, builds, catalog
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.session import get_engine
@@ -63,7 +63,7 @@ def create_app() -> FastAPI:
         ok = checks["database"] == "ok"
         return JSONResponse({"status": "ok" if ok else "down", "checks": checks}, 200 if ok else 503)
 
-    for router in (catalog.router, builds.router, admin.auth, admin.router):
+    for router in (catalog.router, builds.router, auto_build.router, admin.auth, admin.router):
         app.include_router(router, prefix="/api/v1")
     return app
 

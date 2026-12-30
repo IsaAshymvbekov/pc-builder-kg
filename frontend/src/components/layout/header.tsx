@@ -6,7 +6,7 @@ import { cx } from "@/components/ui";
 import { useHydrated, useMeta } from "@/lib/hooks";
 import { useBuild } from "@/stores/build";
 
-const NAV = [["/builder", "Конфигуратор"], ["/catalog", "Каталог"], ["/compare", "Сравнение"], ["/builds", "Сборки"]] as const;
+const NAV = [["/auto-build", "Подбор"], ["/builder", "Конфигуратор"], ["/catalog", "Каталог"], ["/compare", "Сравнение"], ["/builds", "Сборки"]] as const;
 
 export function Header() {
   const path = usePathname(), router = useRouter(), hydrated = useHydrated();

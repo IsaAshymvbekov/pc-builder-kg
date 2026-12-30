@@ -6,7 +6,7 @@ import { CaseView } from "@/components/builder/case-view";
 import { PartArt } from "@/components/products/part-art";
 import { ProductImage } from "@/components/products/product-image";
 import { PriceSpread } from "@/components/products/price-spread";
-import { LinkButton, Notice, Skeleton } from "@/components/ui";
+import { Button, LinkButton, Notice, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { kgs, plural } from "@/lib/format";
 import { useEvaluation, useMeta } from "@/lib/hooks";
@@ -33,9 +33,14 @@ export default function Home() {
           <div className="lg:pb-10">
             <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">Соберите компьютер, в котором всё подходит</h1>
             <p className="mt-5 max-w-md text-lg text-muted">Цены магазинов Кыргызстана рядом. Совместимость проверяем сразу. Готовый заказ отправляем в магазин.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <LinkButton href="/builder" variant="primary" className="min-h-12 px-7 text-base">{lines.length ? "Продолжить сборку" : "Начать сборку"}</LinkButton>
-              <LinkButton href="/catalog" className="min-h-12 px-6 text-base">Сравнить цены</LinkButton>
+            <form className="mt-8 max-w-md" onSubmit={(e) => { e.preventDefault(); router.push(`/auto-build?budget=${new FormData(e.currentTarget).get("budget")}`); }}>
+              <label htmlFor="budget" className="font-medium">Сколько готовы потратить?</label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><input id="budget" name="budget" type="number" inputMode="numeric" min={5000} max={5000000} required placeholder="Например, 100000" className="field h-12 pr-14 text-base" /><span className="pointer-events-none absolute right-4 top-3 text-muted">сом</span></div>
+                <Button type="submit" variant="primary" className="min-h-12 px-6 text-base">Подобрать ПК</Button></div>
+            </form>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <LinkButton href="/builder">{lines.length ? "Продолжить сборку" : "Собрать самому"}</LinkButton>
+              <LinkButton href="/catalog" variant="ghost">Сравнить цены</LinkButton>
             </div>
           </div>
           <CaseView chosen={lines.length ? lines.map((l) => l.product.category) : SHOWCASE} onPick={(c) => router.push(href(c))} className="mx-auto w-full max-w-md" />

@@ -37,6 +37,21 @@ def run(p, name, viewport):
             page.screenshot(path=f"{OUT}/{name}-{tag}.png", full_page=full)
 
     page.goto(BASE); expect(page.get_by_role("heading", level=1)).to_be_visible(); shot("home")
+    # Budget first: from the home page to a build in the configurator.
+    expect(page.get_by_text("© 2026 PC Builder KG")).to_be_visible()
+    page.get_by_label("Сколько готовы потратить?").fill("120000"); page.get_by_role("button", name="Подобрать ПК").click()
+    page.wait_for_url("**/auto-build?budget=120000")
+    expect(page.get_by_role("button", name=re.compile("^Открыть в конфигураторе")).first).to_be_visible(); shot("auto")
+    page.locator("details summary").first.click()
+    expect(page.get_by_text(re.compile("^Подходит для игр")).first).to_be_visible()
+    page.get_by_text("Офис и учёба").click(); page.get_by_role("button", name="Подобрать", exact=True).click()
+    page.wait_for_url("**purpose=office**")
+    page.get_by_label("Бюджет").fill("20000"); page.get_by_role("button", name="Подобрать", exact=True).click()
+    expect(page.get_by_text(re.compile("не получится"))).to_be_visible(); shot("auto-low")
+    page.goto(f"{BASE}/auto-build?budget=120000")
+    page.get_by_role("button", name=re.compile("^Открыть в конфигураторе")).first.click(); page.wait_for_url("**/builder")
+    expect(page.get_by_role("button", name=re.compile("^Убрать .*Ryzen|^Убрать .*Core")).first).to_be_visible()
+    page.get_by_role("button", name="Начать заново").click()
     page.goto(f"{BASE}/builder")
     for slot, product in PICKS:
         page.get_by_role("link", name=f"Выбрать: {slot}").click()
