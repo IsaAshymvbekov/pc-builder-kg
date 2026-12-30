@@ -135,3 +135,16 @@ def test_quantities_count():
 def test_empty_and_partial():
     r = evaluate(Context([]))
     assert r.status == "unknown" and "cpu" in r.missing_categories and "ssd" in r.missing_categories
+
+
+@pytest.mark.parametrize("cpu,chipset,status", [
+    ("AMD Ryzen 5 3400G", "B550", "unsupported"), ("AMD Ryzen 3 3200G", "A520", "unsupported"), ("AMD Ryzen 5 PRO 3400GE", "X570", "native"),
+    ("AMD Ryzen 5 3600", "B550", "native"), ("AMD Ryzen 5 2400G", "X570", "unsupported"), ("AMD Ryzen 5 5600G", "B550", "bios_update"),
+    ("AMD Ryzen 7 1700", "B450", None), ("AMD Ryzen 5 5600", "A320", None), ("Intel Core i5-11400F", "B460", "unsupported"),
+    ("Intel Core i5-11400F", "H470", "bios_update"), ("Intel Core i5-10400F", "H410", "native"),
+    ("Intel Core Ultra 7 270K Plus", "B860", "bios_update"), ("Intel Core Ultra 7 265K", "B860", "native"),
+    ("AMD Ryzen 5 9600X", "B650", "bios_update"), ("AMD Ryzen 5 9600X", "B850", "native")])
+def test_table_matches_the_makers_pages(cpu, chipset, status):
+    from app.compatibility.platforms import _CHIPSET_SOCKET, platform_status, series_of
+    # The stored series is the old, coarse one on purpose: products already in the database must be judged right.
+    assert platform_status(_CHIPSET_SOCKET[chipset], chipset, series_of(cpu, {"series": "Ryzen 3000"})) == status

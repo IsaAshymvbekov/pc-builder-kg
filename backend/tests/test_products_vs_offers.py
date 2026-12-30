@@ -171,3 +171,10 @@ def test_money_is_exact(db, shop, sync, client):
     sync(shop(), [gpu(price="0,10")])
     p = client.get("/api/v1/products").json()["items"][0]
     assert Decimal(p["best_offer"]["price_kgs"]) == Decimal("0.10")
+
+
+def test_same_name_with_another_code_is_a_separate_product(db, shop, sync):
+    from tests.conftest import gpu
+    first = sync(shop("one"), [gpu("1", mpn="912-V516-012")])
+    second = sync(shop("two"), [gpu("2", mpn="912-V516-099")])
+    assert (first.products_created, second.products_created, second.sent_to_review) == (1, 1, 0)

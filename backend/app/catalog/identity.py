@@ -104,11 +104,12 @@ def variant_conflicts(a: str, b: str) -> set[str]:
 def cpu_series(model: str) -> str | None:
     m = model.lower()
     if x := re.search(r"ultra\s*[3579]\s*(?:processor\s*)?(\d)\d{2}", m):
-        return f"Core Ultra {x[1]}00"
+        return f"Core Ultra {x[1]}00" + (" Plus" if re.search(r"\d{3}[a-z]*\s*plus", m) else "")
     if x := re.search(r"\bi[3579][\s-]*(\d{4,5})", m):
         return f"Core {x[1][:-3]}"
-    if x := re.search(r"ryzen\s*(?:[3579]|tr\w*)?\s*(?:pro\s*)?(\d)\d{3}", m):
-        return None if "threadripper" in m else f"Ryzen {x[1]}000"
+    if x := re.search(r"ryzen\s*(?:[3579]|tr\w*)?\s*(?:pro\s*)?(\d)\d{3}(ge?\b)?", m):
+        old_apu = "G" if x[2] and x[1] in "23" else ""  # 3400G is not a relative of 3600
+        return None if "threadripper" in m else f"Ryzen {x[1]}000{old_apu}"
     return None
 
 

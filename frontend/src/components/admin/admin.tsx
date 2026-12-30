@@ -98,7 +98,7 @@ function ReviewCard({ r }: { r: Review }) {
   const [creating, setCreating] = useState(false), [q, setQ] = useState("");
   const act = useAction((body: Record<string, unknown>) => api(`/admin/offers/${r.offer_id}/resolve`, { body }));
   const found = useQuery({ queryKey: ["admin-search", q], queryFn: () => api<ProductPage>(`/search?q=${encodeURIComponent(q)}`), enabled: q.trim().length > 1 });
-  const option = (id: string, name: string, hint?: string) => <li key={id} className="flex items-center justify-between gap-4 py-2"><div><p>{name}</p>{hint && <p className="text-sm text-muted">{hint}</p>}</div><Button disabled={act.isPending} onClick={() => act.mutate({ action: "match", product_id: id })}>Это он</Button></li>;
+  const option = (id: string, name: string, hint?: string) => <li key={id} className="flex items-center justify-between gap-4 py-2"><div><p>{name}</p>{hint && <p className="text-sm text-muted">{hint}</p>}</div><Button disabled={act.isPending} onClick={() => act.mutate({ action: "match", product_id: id })}>Тот же товар</Button></li>;
   return (
     <li className="space-y-3 border-b border-line py-6 last:border-0">
       <div className="flex justify-between gap-4"><div><h3 className="font-semibold">{r.raw_title}</h3><p className="text-sm text-muted">{r.store_name}{r.mpn && `, артикул ${r.mpn}`}{r.product_url && <>, <a href={r.product_url} target="_blank" rel="noopener noreferrer" className="text-link">страница товара</a></>}</p></div><p className="shrink-0 font-semibold tabular-nums">{kgs(r.price_kgs)}</p></div>
@@ -110,7 +110,7 @@ function ReviewCard({ r }: { r: Review }) {
         <select name="category" defaultValue={r.category ?? ""} required className="field" aria-label="Категория"><option value="">Категория</option>{Object.entries(categoryOne).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <input name="brand" defaultValue={r.brand ?? ""} placeholder="Бренд" aria-label="Бренд" required className="field" /><input name="model" defaultValue={r.model ?? ""} placeholder="Точная модель" aria-label="Модель" required className="field" /><input name="mpn" defaultValue={r.mpn ?? ""} placeholder="Артикул производителя" aria-label="Артикул" className="field" />
         <Button type="submit" variant="primary" disabled={act.isPending}>Создать товар</Button></form>
-        : <div className="flex gap-2"><Button onClick={() => setCreating(true)}>Это новый товар</Button><Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ action: "reject" })}>Не показывать</Button></div>}
+        : <div className="flex gap-2"><Button onClick={() => setCreating(true)}>Другой, создать новый</Button><Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ action: "reject" })}>Не показывать</Button></div>}
       <Problem error={act.error} />
     </li>
   );
@@ -220,7 +220,7 @@ export function Admin() {
       <Load<Dash> path="/dashboard">{(d) => <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">{([["Товары", d.products], ["Предложения", d.offers], ["Свежие цены", d.fresh], ["Устаревшие цены", d.stale], ["Ждут проверки", d.needs_review], ["Активные магазины", d.active_stores], ["Ошибки за 7 дней", d.errors_7d], ["Последнее обновление", d.last_sync_at ? ago(d.last_sync_at) : "не было"]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="mt-0.5 font-semibold tabular-nums">{v}</dd></div>)}</dl>}</Load>
       <Panel className="mt-8 px-4 pb-6 sm:px-6"><div role="tablist" aria-label="Разделы" className="flex overflow-x-auto border-b border-line">{TABS.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("whitespace-nowrap border-b-2 px-3 py-4 text-sm font-medium", tab === k ? "border-link" : "border-transparent text-muted hover:text-ink")}>{l}</button>)}</div>
         <div role="tabpanel">{tab === "stores" ? <Stores admin={me.data!.role === "admin"} /> : tab === "runs" ? <Runs /> : tab === "offers" ? <Offers /> : tab === "specs" ? <Specs admin={me.data!.role === "admin"} />
-          : <Load<{ items: Review[]; total: number }> path="/products/review">{(d) => d.total ? <ul>{d.items.map((r) => <ReviewCard key={r.offer_id} r={r} />)}</ul> : <p className="py-6 text-muted">Всё разобрано.</p>}</Load>}</div></Panel>
+          : <Load<{ items: Review[]; total: number }> path="/products/review">{(d) => d.total ? <><p className="max-w-prose py-4 text-sm text-muted">Под каждым предложением магазина показано, на что оно похоже. Если это одно и то же до версии и цвета, нажмите «Тот же товар», и цены окажутся рядом. Если отличается объём, цвет или версия, нажмите «Другой, создать новый». Сомневаетесь, создайте новый: лишнюю карточку потом можно объединить, а чужая цена введёт людей в заблуждение.</p><ul>{d.items.map((r) => <ReviewCard key={r.offer_id} r={r} />)}</ul></> : <p className="py-6 text-muted">Всё разобрано.</p>}</Load>}</div></Panel>
     </>
   );
 }

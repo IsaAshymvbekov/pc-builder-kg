@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from app.catalog.registry import REQUIRED_CATEGORIES, SPEC_INDEX
-from app.compatibility.platforms import platform_status
+from app.compatibility.platforms import platform_status, series_of
 
 COMPATIBLE, WARNING, INCOMPATIBLE, UNKNOWN = "compatible", "warning", "incompatible", "unknown"
 RANK = {COMPATIBLE: 0, WARNING: 1, UNKNOWN: 2, INCOMPATIBLE: 3}
@@ -130,7 +130,7 @@ def cpu_chipset_bios(ctx):
     if u := unknown(rid, title, "critical", (cpu, "series"), (mb, "chipset"), (mb, "socket")):
         yield u
         return
-    series, chipset = cpu.get("series"), mb.get("chipset")
+    series, chipset = series_of(cpu.name, cpu.specs), mb.get("chipset")
     status = platform_status(mb.get("socket"), chipset, series)
     if status == "native":
         yield Finding(rid, COMPATIBLE, "critical", title, f"Чипсет {chipset} поддерживает {series} "
@@ -144,7 +144,7 @@ def cpu_chipset_bios(ctx):
                       "Выберите плату на другом чипсете.")
     else:
         yield Finding(rid, UNKNOWN, "critical", title,
-                      f"Для пары {chipset} и {series} поддержка зависит от конкретной платы.", ids,
+                      f"Для пары {chipset} и {series} поддержка зависит от платы.", ids,
                       "Проверьте список CPU Support на сайте производителя платы.",
                       ["motherboard.cpu_support_list"])
 

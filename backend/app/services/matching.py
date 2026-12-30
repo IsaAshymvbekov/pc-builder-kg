@@ -93,6 +93,10 @@ class ProductMatchingService:
             problems.append("разные штрихкоды")
         if method != "gtin" and mpn and product.mpn_normalized and mpn != product.mpn_normalized:
             problems.append(f"артикул: {item.raw.mpn} ≠ {product.manufacturer_part_number}")
+        if method == "brand_model" and len(problems) == 1 and problems[0].startswith("артикул:"):
+            # Makers give every version its own code: another colour, box or revision. A spare twin in the
+            # catalogue is untidy, a price of a different version is wrong.
+            return MatchDecision("create", method="new_product", reason=f"Другая версия, {problems[0]}")
         if problems:
             why = f"{reason}, но есть противоречия: {'; '.join(problems)}"
             return MatchDecision("review", reason=why, candidates=[(product, Decimal("0.500"), why)])

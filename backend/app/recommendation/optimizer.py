@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from app.compatibility.engine import Component, Context, Report, estimate_power
-from app.compatibility.platforms import platform_status
+from app.compatibility.platforms import platform_status, series_of
 from app.recommendation.performance import cpu_index, gpu_index, gpu_power
 
 PURPOSES = ("gaming", "competitive", "workstation", "programming", "ai", "office")
@@ -134,12 +134,13 @@ class Optimizer:
 
     def board(self, cpu: Option, memory: str, roomy: bool, strong: bool = False) -> Option | None:
         def fits(o):
-            status = platform_status(o.get("socket"), o.get("chipset"), cpu.get("series"))
+            status = platform_status(o.get("socket"), o.get("chipset"), series_of(cpu.part.name, cpu.part.specs))
             return o.get("socket") == cpu.get("socket") and o.get("memory_type") == memory and status in (
                 "native", "bios_update")
 
         def weight(o):
-            old_bios = platform_status(o.get("socket"), o.get("chipset"), cpu.get("series")) == "bios_update"
+            series = series_of(cpu.part.name, cpu.part.specs)
+            old_bios = platform_status(o.get("socket"), o.get("chipset"), series) == "bios_update"
             return 1.12 if old_bios else 1.0  # worth paying a little to avoid a board that may not start
 
         options = [o for o in self.boards if fits(o)]
