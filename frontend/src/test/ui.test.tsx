@@ -1,8 +1,9 @@
 import { ProductImage } from "@/components/products/product-image";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { CompatibilityReport } from "@/components/builder/compatibility";
+import { useAssembly } from "@/components/home/use-assembly";
 import { OffersTable } from "@/components/products/offers-table";
 import { ProductRow } from "@/components/products/product-row";
 import type { Finding, Offer, Product } from "@/lib/types";
@@ -54,4 +55,16 @@ test("a used offer can be taken by hand but is never the best price", () => {
   expect(screen.getByText("Б/у")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Взять в Used" }));
   expect(choose).toHaveBeenCalled();
+});
+
+test("the home page machine is assembled part by part and then switched on", () => {
+  vi.useFakeTimers();
+  const { result } = renderHook(() => useAssembly(["gpu", "case", "cpu"]));
+  expect(result.current).toMatchObject({ shown: [], done: false });
+  act(() => { vi.advanceTimersByTime(0); });
+  act(() => { vi.advanceTimersByTime(350); });
+  expect(result.current.shown).toEqual(["case"]);
+  for (let i = 0; i < 12; i++) act(() => { vi.advanceTimersByTime(210); });
+  expect(result.current).toMatchObject({ shown: ["gpu", "case", "cpu"], done: true });
+  vi.useRealTimers();
 });

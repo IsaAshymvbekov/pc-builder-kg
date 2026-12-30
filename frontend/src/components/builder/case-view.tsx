@@ -8,27 +8,29 @@ function Fan({ x, y, r }: { x: number; y: number; r: number }) {
   return (
     <g>
       <circle cx={x} cy={y} r={r} fill={DARK} stroke={EDGE} strokeWidth="2" />
-      {[0, 60, 120, 180, 240, 300].map((a) => <path key={a} transform={`rotate(${a} ${x} ${y})`} fill={METAL}
-        d={`M${x} ${y - r * 0.2} C ${x + r * 0.5} ${y - r * 0.35}, ${x + r * 0.55} ${y - r * 0.75}, ${x + r * 0.1} ${y - r * 0.86} C ${x + r * 0.2} ${y - r * 0.55}, ${x} ${y - r * 0.4}, ${x} ${y - r * 0.2}Z`} />)}
+      <g className="blades">{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} transform={`rotate(${a} ${x} ${y})`} fill={METAL}
+        d={`M${x} ${y - r * 0.2} C ${x + r * 0.5} ${y - r * 0.35}, ${x + r * 0.55} ${y - r * 0.75}, ${x + r * 0.1} ${y - r * 0.86} C ${x + r * 0.2} ${y - r * 0.55}, ${x} ${y - r * 0.4}, ${x} ${y - r * 0.2}Z`} />)}</g>
       <circle cx={x} cy={y} r={r * 0.24} fill="#2a2f42" stroke={EDGE} />
     </g>
   );
 }
 
 /** The build as a picture. It repeats the list beside it, so screen readers skip it. */
-export function CaseView({ chosen, bad = [], liquid, onPick, className }: {
+export function CaseView({ chosen, bad = [], liquid, onPick, className, power, hot }: {
   chosen: string[]; bad?: string[]; liquid?: boolean; onPick: (category: string) => void; className?: string;
+  /** "off" is a dark, still machine; "on" lights it and runs the fans for a while. Unset: lit and still. */
+  power?: "off" | "on"; hot?: string | null;
 }) {
   const on = (c: string) => chosen.includes(c);
   const part = (c: string, ghost: ReactNode, solid: ReactNode) => (
-    <g key={c} className="part" data-on={on(c)} data-bad={bad.includes(c)} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
+    <g key={c} className="part" data-on={on(c)} data-bad={bad.includes(c)} data-hot={hot === c} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
       <title>{categoryOne[c]}</title><g className="ghost" strokeWidth="1.5">{ghost}</g><g className="solid">{solid}</g>
     </g>
   );
   const label = (c: string, x: number, y: number) => !on(c) && <text x={x} y={y} textAnchor="middle" fontSize={c === "fan" ? 11 : 13} fill="#a5abc0" pointerEvents="none">{categoryOne[c]}</text>;
   const box = (x: number, y: number, w: number, h: number, r = 6) => <rect x={x} y={y} width={w} height={h} rx={r} />;
   return (
-    <svg viewBox="0 0 480 500" aria-hidden className={className}>
+    <svg viewBox="0 0 480 500" aria-hidden className={className} data-power={power}>
       {part("case", box(20, 12, 440, 462, 20), <>
         <rect x="20" y="12" width="440" height="462" rx="20" fill="#141722" stroke="#4a5270" strokeWidth="5" />
         <path d="M44 480h52M384 480h52" stroke="#4a5270" strokeWidth="10" strokeLinecap="round" /><path d="M36 372H444" stroke="#313748" strokeWidth="3" />
