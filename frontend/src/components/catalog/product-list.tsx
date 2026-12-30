@@ -69,8 +69,8 @@ export function ProductList({ category }: { category?: string }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
           <p className="mr-auto text-sm text-muted" role="status">{data && `${data.total} ${plural(data.total, "товар", "товара", "товаров")}`}</p>
-          <select aria-label="Сортировка" value={params.get("sort") ?? "price_asc"} onChange={(e) => change("sort", [e.target.value])} className="field w-auto">
-            <option value="price_asc">Сначала дешёвые</option><option value="price_desc">Сначала дорогие</option>
+          <select aria-label="Сортировка" value={params.get("sort") ?? "top"} onChange={(e) => change("sort", [e.target.value])} className="field w-auto">
+            <option value="top">Сначала топовые</option><option value="price_asc">Сначала дешёвые</option><option value="price_desc">Сначала дорогие</option>
             <option value="name">По названию</option><option value="new">Недавно добавленные</option>
           </select>
         </div>

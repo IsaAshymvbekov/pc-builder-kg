@@ -127,7 +127,11 @@ class Optimizer:
 
     # --- one part at a time ---
 
-    def board(self, cpu: Option, memory: str, roomy: bool) -> Option | None:
+    @staticmethod
+    def _solid(board: Option) -> bool:
+        return board.get("chipset")[0] in "BXZ" and (board.get("memory_slots") or 0) >= 4
+
+    def board(self, cpu: Option, memory: str, roomy: bool, strong: bool = False) -> Option | None:
         def fits(o):
             status = platform_status(o.get("socket"), o.get("chipset"), cpu.get("series"))
             return o.get("socket") == cpu.get("socket") and o.get("memory_type") == memory and status in (
@@ -139,9 +143,16 @@ class Optimizer:
 
         options = [o for o in self.boards if fits(o)]
         if roomy:
-            better = [o for o in options if o.get("chipset")[0] in "BXZ" and (o.get("memory_slots") or 0) >= 4]
+            better = [o for o in options if self._solid(o)]
             options = better or options
+        if strong:  # power delivery: a flagship processor does not belong on the cheapest board
+            options = self._worthy(options, float(cpu.price) * 0.35)
         return _cheapest(options, weight)
+
+    @staticmethod
+    def serious(cpu: Option, gpu: Option | None) -> bool:
+        """A strong machine: here a bare board, one memory stick or a tiny SSD is a mistake, not a saving."""
+        return bool(gpu and gpu.index >= 150) or cpu.index[0] >= 125 or cpu.index[1] >= 180
 
     def ram(self, memory: str, slots: int, roomy: bool) -> tuple[Option, int] | None:
         target, floor = RAM_GB[self.wish.purpose][roomy], 5200 if memory == "DDR5" else 3000
@@ -155,7 +166,7 @@ class Optimizer:
                 if target <= total <= target * 2 and (sticks or 1) * n <= slots:
                     one = (sticks or 1) * n == 1
                     slow = (o.get("speed_mhz") or 0) < floor
-                    found.append((float(o.price) * n * (1.15 if one else 1) * (1.1 if slow else 1), o.part.id, o, n))
+                    found.append((float(o.price) * n * (1.3 if one else 1) * (1.1 if slow else 1), o.part.id, o, n))
         return min(found, key=lambda f: f[:2])[2:] if found else None
 
     def ssd(self, m2_slots, roomy: bool) -> Option | None:
@@ -170,12 +181,19 @@ class Optimizer:
                    and (o.get("tdp_rating") or 0) >= need]
         return _cheapest(options)
 
+    @staticmethod
+    def _worthy(options: list[Option], floor: float) -> list[Option]:
+        """Leave out parts too cheap for the machine; if all are, keep the dearest few."""
+        return [o for o in options if float(o.price) >= floor] or sorted(options, key=lambda o: o.price)[-3:]
+
     def psu(self, watts: int, roomy: bool) -> Option | None:
         options = [o for o in self.psus if o.get("wattage") >= watts]
         rated = [o for o in options if o.get("efficiency_rating")]
+        if watts >= 750:
+            rated = [o for o in rated if re.search("gold|platinum|titanium", o.get("efficiency_rating"), re.I)] or rated
         return _cheapest(rated or options)  # the power supply is the wrong place to save
 
-    def case(self, form, length, height) -> Option | None:
+    def case(self, form, length, height, floor=0) -> Option | None:
         def state(o):  # 0 fits for sure, 1 something is not published, None does not fit
             doubts = 0
             for need, room, ok in (
@@ -190,7 +208,8 @@ class Optimizer:
                     return None
             return doubts
 
-        return _cheapest([o for o in self.cases if state(o) is not None], lambda o: 1.0 + 0.3 * state(o))
+        options = self._worthy([o for o in self.cases if state(o) is not None], floor)
+        return _cheapest(options, lambda o: 1.0 + 0.3 * state(o))
 
     def watts(self, cpu: Option, gpu: Option | None) -> int:
         cpu_w = cpu.get("max_power") or math.ceil((cpu.get("tdp") or 110) * 1.35)
@@ -228,7 +247,7 @@ class Optimizer:
                 continue
             for memory in cpu.get("memory_types") or ():
                 for roomy in (False, True):
-                    board = self.board(cpu, memory, roomy)
+                    board = self.board(cpu, memory, roomy, cpu.index[1] >= 180 or cpu.index[0] >= 150)
                     if not board:
                         continue
                     slots = board.get("memory_slots") or 2
@@ -250,13 +269,16 @@ class Optimizer:
         watts = self._memo("watts", cpu.part.id, gpu and gpu.part.id, make=lambda: self.watts(cpu, gpu))
         psu = self._memo("psu", watts, roomy, make=lambda: self.psu(watts, roomy))
         fit = (board.get("form_factor"), gpu.get("length_mm") if gpu else 0, cooler.get("height_mm") if cooler else 0)
-        case = self._memo("case", fit, make=lambda: self.case(*fit))
+        # Airflow and room matter in a hot machine, so the case costs at least a few percent of what it holds.
+        floor = round(float(cpu.price + (gpu.price if gpu else 0)) * 0.03, -3) if self.serious(cpu, gpu) else 0
+        case = self._memo("case", fit, floor, make=lambda: self.case(*fit, floor))
         if not psu or not case:
             return None
         items = {"cpu": (cpu, 1), "motherboard": (board, 1), "ram": ram, "gpu": (gpu, 1), "ssd": (ssd, 1),
                  "psu": (psu, 1), "case": (case, 1), "cooler": (cooler, 1)}
         items = {k: v for k, v in items.items() if v[0]}
-        power = rate(self.wish, cpu, gpu) * (1.05 if roomy else 1)
+        roomy = roomy and self._solid(board)
+        power = rate(self.wish, cpu, gpu) * (1.05 if roomy else 0.75 if self.serious(cpu, gpu) else 1)
         return Plan(items, sum((o.price * n for o, n in items.values()), Decimal(0)), power, roomy=roomy)
 
     def solve(self, check: Callable[[list[Component]], Report]) -> Result:

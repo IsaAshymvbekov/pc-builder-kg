@@ -10,6 +10,7 @@ from app.catalog import identity as idn
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, SPECS
 from app.core.errors import Invalid
 from app.models import PriceHistory, Product, ProductOffer, ProductSpecification, Store
+from app.recommendation.standing import MIX, STANDING_KEYS, standing
 
 O, P, S = ProductOffer, Product, ProductSpecification  # noqa: E741
 
@@ -88,7 +89,7 @@ class CatalogRepository:
                 .where(valid_offer()).group_by(O.product_id).subquery())
 
     def list_products(self, *, category=None, brands=(), q=None, specs=None, price_min=None, price_max=None,
-                      available=False, sort="price_asc", page=1, page_size=24):
+                      available=False, sort="top", page=1, page_size=24):
         prices = self._prices()
         query = self._filtered(category, brands, q, specs or {}).outerjoin(
             prices, prices.c.product_id == P.id)
@@ -99,11 +100,36 @@ class CatalogRepository:
         if available:
             query = query.where(prices.c.low.is_not(None))
         total = self.db.scalar(select(func.count()).select_from(query.with_only_columns(P.id).subquery()))
+        if sort == "top":
+            return self._strongest_first(query, prices.c.low, page, page_size), total
         order = {"price_asc": prices.c.low.asc().nulls_last(), "price_desc": prices.c.low.desc().nulls_last(),
                  "name": P.normalized_name.asc(), "new": P.created_at.desc()}[sort]
         rows = self.db.scalars(query.options(selectinload(P.specs)).order_by(order, P.id)
                                .limit(page_size).offset((page - 1) * page_size))
         return list(rows), total
+
+    def _strongest_first(self, query, low, page: int, page_size: int) -> list[Product]:
+        """Buyable before unavailable, then by standing; a mixed list takes the categories in turn."""
+        rows = self.db.execute(query.with_only_columns(P.id, P.category, P.brand, P.model, low.label("low"))).all()
+        specs = defaultdict(dict)
+        found = query.with_only_columns(P.id).subquery()
+        for i, key, text, num in self.db.execute(
+                select(S.product_id, S.key, S.value_text, S.value_num).join(found, found.c.id == S.product_id)
+                .where(S.key.in_(STANDING_KEYS))):
+            specs[i][key] = text if text is not None else num
+        ranked = []
+        for r in rows:
+            score = standing(r.category, f"{r.brand} {r.model}", specs[r.id])
+            ranked.append(((r.low is None, score is None, -(score or 0),
+                            (r.low or 0) if score is not None else -(r.low or 0), str(r.id)), r))
+        ranked.sort(key=lambda x: x[0])
+        turn, mixed = defaultdict(int), []
+        for key, r in ranked:
+            mixed.append((key[0], turn[r.category], MIX.index(r.category) if r.category in MIX else 99, r.id))
+            turn[r.category] += 1
+        ids = [m[3] for m in sorted(mixed, key=lambda m: m[:3])][(page - 1) * page_size:page * page_size]
+        products = {p.id: p for p in self.db.scalars(select(P).options(selectinload(P.specs)).where(P.id.in_(ids)))}
+        return [products[i] for i in ids]
 
     def get_product(self, ref: str) -> Product | None:
         """By id or slug; follows a merge to the surviving product."""

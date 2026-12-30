@@ -8,6 +8,8 @@ from app.compatibility.engine import Component, Context, evaluate
 from app.integrations.base import RawListing
 from app.recommendation.optimizer import Optimizer, Option, Wish
 from app.recommendation.performance import CPU, GPU, cpu_index, gpu_index
+from app.recommendation.standing import chip_of, standing
+from app.services import showcase
 from app.services.auto_build import clear_cache
 
 URL = "/api/v1/auto-build/generate"
@@ -49,6 +51,7 @@ def stock():
 @pytest.fixture
 def market(client, shop, sync):
     clear_cache()
+    showcase.clear_cache()
     run = sync(shop(integration_config={"trusted_names": True}), stock())
     assert not run.sent_to_review
     yield client
@@ -126,6 +129,56 @@ def test_office_needs_no_card_but_needs_a_picture(market):
 def test_expensive_card_gets_a_certified_power_supply(market):
     for p in ask(market, 200000)["plans"]:
         assert "DeepCool" in names(p)["psu"]
+
+
+def test_strong_machine_has_no_weak_spots(market):
+    """RTX 5070 or 7800X3D with one memory stick, 500 GB and the plainest board is a mistake, not a saving."""
+    for budget in (200000, 230000, 260000):
+        for p in ask(market, budget)["plans"]:
+            n = names(p)
+            if "5070" in n["gpu"] or "7800X3D" in n["cpu"]:
+                ram = next(x for x in p["parts"] if x["product_id"] == next(
+                    y["product"]["id"] for y in p["evaluation"]["lines"] if y["product"]["category"] == "ram"))
+                assert ram["quantity"] == 2 or "2x" in n["ram"]
+                assert "1TB" in n["ssd"] and "A620" not in n["motherboard"] and "H610" not in n["motherboard"]
+
+
+def test_front_window_shows_the_strongest(market):
+    r = market.get("/api/v1/auto-build/showcase").json()
+    assert ["5070" in r["gpus"][0]["name"], "7800X3D" in r["cpus"][0]["name"]] == [True, True]
+    assert not any("GT 710" in p["name"] for p in r["gpus"][:3])
+    totals = [float(b["plan"]["evaluation"]["total_kgs"]) for b in r["builds"]]
+    assert totals and totals == sorted(totals, reverse=True)
+    for b in r["builds"]:
+        assert b["plan"]["evaluation"]["compatibility"]["status"] != "incompatible"
+        assert b["budget_kgs"] is None or float(b["plan"]["evaluation"]["total_kgs"]) <= float(b["budget_kgs"])
+
+
+def test_front_window_without_goods(client):
+    clear_cache()
+    showcase.clear_cache()
+    assert client.get("/api/v1/auto-build/showcase").json() == {"builds": [], "gpus": [], "cpus": []}
+    showcase.clear_cache()
+
+
+def test_catalogue_starts_with_the_strongest(market):
+    def got(**kw):
+        return [p["name"] for p in market.get("/api/v1/products", params=kw).json()["items"]]
+    gpus = got(category="gpu")
+    assert "5070" in gpus[0] and "GT 710" in gpus[-1]
+    assert got(category="gpu", page_size=2, page=2) == gpus[2:4]
+    assert "GT 710" in got(category="gpu", sort="price_asc")[0]
+    assert "PK750D" in got(category="psu")[0] and "1TB" in got(category="ssd")[0]
+    assert "ECC" not in got(category="ram")[0] and "SO-DIMM" not in got(category="ram")[0]
+    assert [c for c in ("5070", "7800X3D") if any(c in n for n in got()[:2])] == ["5070", "7800X3D"]
+
+
+@pytest.mark.parametrize("name,chip", [
+    ("GIGABYTE GEFORCE RTX5070TI WINDFORCE", "RTX 5070 TI"), ("Palit RTX 4070 Ti SUPER", "RTX 4070 TI SUPER"),
+    ("ASUS GT720 1GB", "GT 720"), ("Sapphire RX 7900 XTX Nitro", "RX 7900 XTX"), ("Intel Arc B580", "ARC B580"),
+    ("MSI GTX 1050Ti 4GB", "GTX 1050 TI")])
+def test_chip_from_shop_titles(name, chip):
+    assert chip_of(name, {}) == chip and standing("gpu", name, {})
 
 
 def test_cooler_is_added_unless_the_box_has_one(market):

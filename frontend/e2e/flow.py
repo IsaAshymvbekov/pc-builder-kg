@@ -36,7 +36,9 @@ def run(p, name, viewport):
         if OUT:
             page.screenshot(path=f"{OUT}/{name}-{tag}.png", full_page=full)
 
-    page.goto(BASE); expect(page.get_by_role("heading", level=1)).to_be_visible(); shot("home")
+    page.goto(BASE); expect(page.get_by_role("heading", level=1)).to_be_visible(); page.wait_for_load_state("networkidle"); shot("home")
+    expect(page.get_by_role("region", name="Готовые сборки").get_by_role("button", name=re.compile("^Открыть в конфигураторе")).first).to_be_visible()
+    expect(page.get_by_role("region", name="Топовые видеокарты").get_by_role("listitem").first).to_contain_text("4070 SUPER")
     # Budget first: from the home page to a build in the configurator.
     expect(page.get_by_text("© 2026 PC Builder KG")).to_be_visible()
     page.get_by_label("Сколько готовы потратить?").fill("120000"); page.get_by_role("button", name="Подобрать ПК").click()

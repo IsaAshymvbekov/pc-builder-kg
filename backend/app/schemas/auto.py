@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.public import Evaluation
+from app.schemas.public import Evaluation, ProductCard
 
 
 class AutoBuildIn(BaseModel):
@@ -37,3 +37,16 @@ class AutoBuildOut(BaseModel):
     closest: AutoPlan | None = Field(None, description="Если в бюджет ничего не помещается")
     problem: str | None = None
     advice: list[str]
+
+
+class ShowcaseBuild(BaseModel):
+    title: str
+    budget_kgs: Decimal | None
+    resolution: str
+    plan: AutoPlan
+
+
+class Showcase(BaseModel):
+    builds: list[ShowcaseBuild]
+    gpus: list[ProductCard]
+    cpus: list[ProductCard]

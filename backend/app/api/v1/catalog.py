@@ -66,7 +66,7 @@ def products(
     price_min: Annotated[Decimal | None, Query(ge=0)] = None,
     price_max: Annotated[Decimal | None, Query(ge=0)] = None,
     available: bool = False,
-    sort: Literal["price_asc", "price_desc", "name", "new"] = "price_asc",
+    sort: Literal["top", "price_asc", "price_desc", "name", "new"] = "top",
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=60)] = 24,
 ):

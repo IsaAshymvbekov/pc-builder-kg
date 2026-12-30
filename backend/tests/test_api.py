@@ -40,7 +40,7 @@ def test_facets_and_filters(demo_client):
     assert c.get("/api/v1/products?category=cpu&socket=AM5&socket=AM4&cores_min=8").json()["total"] == 3
     assert c.get("/api/v1/products?category=cooler&supported_sockets=AM5").json()["total"] == 3
     assert c.get("/api/v1/products?category=gpu&length_mm_max=240").json()["total"] == 2
-    prices = [float(p["best_offer"]["price_kgs"]) for p in c.get("/api/v1/products?category=gpu").json()["items"]]
+    prices = [float(p["best_offer"]["price_kgs"]) for p in c.get("/api/v1/products?category=gpu&sort=price_asc").json()["items"]]
     assert prices == sorted(prices)
 
 

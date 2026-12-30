@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { kgs } from "@/lib/format";
 import type { AutoBuild as Result, AutoPlan, Store } from "@/lib/types";
 import { categoryOne, verdictTitle } from "@/locales/ru";
-import { useBuild } from "@/stores/build";
+import { useOpenPlan } from "./open-plan";
 
 const PURPOSES = [["gaming", "Игры", "Одиночные и сетевые"], ["competitive", "Киберспорт", "CS2, Valorant, Dota 2"], ["office", "Офис и учёба", "Документы, браузер, видео"],
   ["programming", "Разработка", "Код, виртуальные машины"], ["workstation", "Монтаж и 3D", "Видео, рендер, графика"], ["ai", "Нейросети", "Локальные модели"]] as const;
@@ -19,13 +19,8 @@ const QUICK = [60_000, 90_000, 130_000, 200_000];
 const field = (v: FormDataEntryValue | null) => String(v ?? "");
 
 function Plan({ plan, budget }: { plan: AutoPlan; budget: number }) {
-  const router = useRouter(), { load, items } = useBuild();
+  const openPlan = useOpenPlan(), open = () => openPlan(plan);
   const e = plan.evaluation, left = budget - Number(e.total_kgs);
-  const open = () => {
-    if (items.length && !confirm("Заменить детали, которые сейчас в конфигураторе?")) return;
-    load(plan.parts.map((p) => ({ product_id: p.product_id, quantity: p.quantity, offer_id: p.offer_id, category: e.lines.find((l) => l.product.id === p.product_id)!.product.category })));
-    router.push("/builder");
-  };
   return (
     <Panel aria-label={plan.title} className="flex flex-col">
       <div className="bench rounded-t-panel p-5"><h2 className="text-xl font-semibold">{plan.title}</h2><p className="mt-1 text-sm text-muted lg:min-h-10">{plan.summary}</p>

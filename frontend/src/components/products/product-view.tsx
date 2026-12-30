@@ -19,7 +19,7 @@ import { PriceNow } from "./product-row";
 function SameChip({ product }: { product: ProductDetail }) {
   const chip = product.specs.find((s) => s.key === "gpu_chip")?.value;
   const { data } = useQuery({ queryKey: ["chip", chip], enabled: !!chip,
-    queryFn: () => api<ProductPage>(`/products?category=gpu&available=true&page_size=7&gpu_chip=${encodeURIComponent(String(chip))}`) });
+    queryFn: () => api<ProductPage>(`/products?category=gpu&available=true&sort=price_asc&page_size=7&gpu_chip=${encodeURIComponent(String(chip))}`) });
   const others = data?.items.filter((p) => p.id !== product.id) ?? [];
   if (!others.length) return null;
   return (

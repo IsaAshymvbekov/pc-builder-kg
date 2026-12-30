@@ -48,6 +48,10 @@ export interface AutoPlan {
   parts: { product_id: string; offer_id: string | null; quantity: number; reason: string }[];
 }
 export interface AutoBuild { plans: AutoPlan[]; closest: AutoPlan | null; problem: string | null; advice: string[] }
+export interface Showcase {
+  builds: { title: string; budget_kgs: string | null; resolution: string; plan: AutoPlan }[];
+  gpus: Product[]; cpus: Product[];
+}
 export interface SavedBuild {
   id: string; title: string; share_token: string; saved_total_kgs: string; created_at: string; updated_at: string;
   evaluation: Evaluation;

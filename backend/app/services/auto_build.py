@@ -55,6 +55,10 @@ class AutoBuildService:
         _pools[key] = (time.monotonic(), dict(pool))
         return _pools[key][1]
 
+    def offers(self, category: str) -> list[Option]:
+        """Everything of one kind that can be bought now, cheapest first."""
+        return self._pool(None).get(category, [])
+
     def generate(self, data: AutoBuildIn) -> AutoBuildOut:
         store = None
         if data.store_slug:
