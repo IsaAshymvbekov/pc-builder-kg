@@ -10,7 +10,7 @@ import { Button, cx, ErrorNotice, Notice, Panel, Skeleton, STATUS_COLOR, StatusI
 import { api } from "@/lib/api";
 import { kgs } from "@/lib/format";
 import type { AutoBuild as Result, AutoPlan, Store } from "@/lib/types";
-import { categoryOne, verdictTitle } from "@/locales/ru";
+import { categoryOne, conditionLabel, verdictTitle } from "@/locales/ru";
 import { useOpenPlan } from "./open-plan";
 
 const PURPOSES = [["gaming", "Игры", "Одиночные и сетевые"], ["competitive", "Киберспорт", "CS2, Valorant, Dota 2"], ["office", "Офис и учёба", "Документы, браузер, видео"],
@@ -30,7 +30,7 @@ function Plan({ plan, budget }: { plan: AutoPlan; budget: number }) {
       <ul className="flex-1 divide-y divide-line px-5">{e.lines.map((l) => (
         <li key={l.product.id}><details className="group py-3"><summary className="flex list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
           <ProductImage product={l.product} className="size-11" />
-          <span className="min-w-0 flex-1"><span className="block text-sm text-muted">{categoryOne[l.product.category]}{l.quantity > 1 && `, ${l.quantity}\u00a0шт.`}</span><span className="line-clamp-2 text-sm font-medium">{l.product.name}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm text-muted">{categoryOne[l.product.category]}{l.quantity > 1 && `, ${l.quantity}\u00a0шт.`}{l.offer && l.offer.condition !== "new" && <span className="text-warn">, {conditionLabel[l.offer.condition]?.toLowerCase()}</span>}</span><span className="line-clamp-2 text-sm font-medium">{l.product.name}</span></span>
           <span className="shrink-0 text-sm tabular-nums">{l.line_total_kgs && kgs(l.line_total_kgs)}</span><ChevronDown size={16} className="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden /></summary>
           <div className="mt-2 pl-14 text-sm"><p>{plan.parts.find((p) => p.product_id === l.product.id)?.reason}</p><p className="mt-1 text-muted">{l.offer?.store_name}. <Link href={`/product/${l.product.slug}`} className="text-link">О товаре</Link></p></div></details></li>))}</ul>
       <div className="flex gap-2 border-t border-line p-5 text-sm"><StatusIcon status={e.compatibility.status} /><p><span className={STATUS_COLOR[e.compatibility.status]}>{verdictTitle[e.compatibility.status]}</span>
@@ -44,7 +44,7 @@ export function AutoBuild() {
   const budget = Number(params.get("budget")) || 0, asked = budget >= 5000 && budget <= 5_000_000;
   const [draft, setDraft] = useState(params.get("budget") ?? ""), [purpose, setPurpose] = useState(params.get("purpose") ?? "gaming");
   const body = { budget_kgs: budget, purpose: params.get("purpose") ?? "gaming", resolution: params.get("resolution") ?? "1080p", cpu_brand: params.get("cpu") || null,
-    gpu_brand: params.get("gpu") || null, store_slug: params.get("store") || null, upgradable: params.get("upgrade") === "1" };
+    gpu_brand: params.get("gpu") || null, store_slug: params.get("store") || null, upgradable: params.get("upgrade") === "1", used: params.get("used") === "1" };
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["auto", body], queryFn: () => api<Result>("/auto-build/generate", { body }), enabled: asked, placeholderData: keepPreviousData, staleTime: 120_000, retry: false });
   const stores = useQuery({ queryKey: ["stores"], queryFn: () => api<Store[]>("/stores"), staleTime: 300_000 }).data?.filter((s) => s.status === "active") ?? [];
   const choice = (name: string, label: string, options: [string, string][]) =>
@@ -56,7 +56,7 @@ export function AutoBuild() {
       <p className="mt-2 max-w-prose text-muted">Назовите сумму и задачу. Мы соберём совместимый компьютер из того, что сейчас есть в магазинах, и объясним выбор каждой детали.</p>
       <Panel className="mt-6 p-5 sm:p-7">
         <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), p = new URLSearchParams();
-          for (const k of ["budget", "purpose", "resolution", "cpu", "gpu", "store", "upgrade"]) if (field(f.get(k))) p.set(k, field(f.get(k)));
+          for (const k of ["budget", "purpose", "resolution", "cpu", "gpu", "store", "upgrade", "used"]) if (field(f.get(k))) p.set(k, field(f.get(k)));
           router.replace(`${path}?${p}`, { scroll: false }); }}>
           <label htmlFor="budget" className="font-medium">Бюджет</label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -74,7 +74,8 @@ export function AutoBuild() {
             {choice("store", "Где покупать", [["", "Где дешевле"], ...stores.map((s): [string, string] => [s.slug, `Всё в ${s.name}`])])}
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" name="upgrade" value="1" defaultChecked={params.get("upgrade") === "1"} className="size-4 accent-accent" />Хочу потом менять процессор на новый</label>
+            <div className="flex flex-wrap gap-x-6"><label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" name="used" value="1" defaultChecked={params.get("used") === "1"} className="size-4 accent-accent" />Можно б/у, если дешевле</label>
+            <label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" name="upgrade" value="1" defaultChecked={params.get("upgrade") === "1"} className="size-4 accent-accent" />Хочу потом менять процессор на новый</label></div>
             <Button type="submit" variant="primary" className="min-h-12 w-full px-8 text-base sm:w-auto">Подобрать</Button></div>
         </form>
       </Panel>

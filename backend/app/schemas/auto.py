@@ -14,6 +14,7 @@ class AutoBuildIn(BaseModel):
     cpu_brand: Literal["AMD", "Intel"] | None = None
     gpu_brand: Literal["NVIDIA", "AMD", "Intel"] | None = None
     upgradable: bool = Field(False, description="Предпочесть платформу, где процессор можно будет заменить")
+    used: bool = Field(False, description="Рассматривать и б/у детали")
     store_slug: str | None = Field(None, max_length=80, description="Собрать целиком из одного магазина")
 
 

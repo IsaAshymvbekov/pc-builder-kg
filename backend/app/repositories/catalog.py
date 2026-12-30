@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Select, and_, case, exists, func, or_, select
+from sqlalchemy import Select, and_, case, exists, func, or_, select, true
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.catalog import identity as idn
@@ -26,15 +26,20 @@ def freshness(offer: ProductOffer, now: datetime | None = None) -> str:
 
 def is_valid(offer: ProductOffer) -> bool:
     """May this price be shown as THE price and added to a total? Mirrors valid_offer()."""
+    return offer.condition == "new" and is_buyable(offer)
+
+
+def is_buyable(offer: ProductOffer) -> bool:
+    """The same for goods in any condition. Used ones count only when a person asked for them."""
     return (offer.match_status == "matched" and offer.is_active and not offer.is_hidden
-            and offer.condition == "new" and offer.availability_status == "in_stock"
-            and offer.store.status == "active" and freshness(offer) in ("fresh", "aging"))
+            and offer.availability_status == "in_stock" and offer.store.status == "active"
+            and freshness(offer) in ("fresh", "aging"))
 
 
-def valid_offer():
-    """SQL twin of is_valid(). Needs a join with Store."""
+def valid_offer(used: bool = False):
+    """SQL twin of is_valid(), or of is_buyable() with used=True. Needs a join with Store."""
     return and_(
-        O.match_status == "matched", O.is_active, O.is_hidden.is_(False), O.condition == "new",
+        O.match_status == "matched", O.is_active, O.is_hidden.is_(False), true() if used else O.condition == "new",
         O.availability_status == "in_stock", Store.status == "active",
         O.last_checked_at >= func.now() - func.make_interval(0, 0, 0, 0, Store.stale_hours))
 

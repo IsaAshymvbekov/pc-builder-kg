@@ -20,6 +20,7 @@ MAX_FAILURES = 10  # in a row: the site is down, stop asking
 
 class CrawlingAdapter(StoreAdapter):
     delay_seconds, timeout_seconds = 2.0, 30.0
+    include_used = False
 
     def __init__(self, config=None, *, client: PoliteClient | None = None):
         super().__init__(config)
@@ -63,8 +64,8 @@ class CrawlingAdapter(StoreAdapter):
                 yield Unchanged(slug)  # listed in the shop, so it is not missing
                 yield e if isinstance(e, ListingError) else ListingError(str(e))
                 continue
-            # Used parts are one-offs without a model code: they would only clog the review queue.
-            if item.condition == "new" or self.config.get("include_used"):
+            # A used part of unknown make would only clog the review queue.
+            if item.condition == "new" or (item.brand and self.config.get("include_used", self.include_used)):
                 yield item
 
     def fetch_product_details(self, listing):

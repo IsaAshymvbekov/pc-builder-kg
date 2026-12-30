@@ -1,7 +1,7 @@
 """ORM -> API shapes. Internal fields never leave through here."""
 from app.catalog.registry import SPECS
 from app.models import Product, ProductOffer
-from app.repositories.catalog import CatalogRepository, freshness, is_valid
+from app.repositories.catalog import CatalogRepository, freshness, is_buyable, is_valid
 from app.schemas.public import MissingSpec, OfferOut, ProductCard, ProductDetail, SpecOut
 
 
@@ -10,7 +10,7 @@ def offer_out(o: ProductOffer) -> OfferOut:
         id=o.id, store_slug=o.store.slug, store_name=o.store.name, price_kgs=o.price_kgs,
         old_price_kgs=o.old_price_kgs, availability=o.availability_status, condition=o.condition,
         freshness=freshness(o), last_checked_at=o.last_checked_at, product_url=o.product_url,
-        is_valid=is_valid(o))
+        is_valid=is_valid(o), can_choose=is_buyable(o))
 
 
 def specs_out(p: Product) -> list[SpecOut]:
@@ -25,7 +25,8 @@ def _card(p: Product, offers: list[ProductOffer]) -> dict:
     last = max(known, key=lambda o: o.last_checked_at.timestamp() if o.last_checked_at else 0, default=None)
     return dict(
         id=p.id, slug=p.slug, category=p.category, brand=p.brand, model=p.model, name=p.name,
-        image_url=p.image_url, is_demo=p.is_demo, specs=specs_out(p),
+        image_urls=list(dict.fromkeys(filter(None, [p.image_url, *(o.image_url for o in offers)]))),
+        is_demo=p.is_demo, specs=specs_out(p),
         best_offer=offer_out(valid[0]) if valid else None, offer_prices=[o.price_kgs for o in valid],
         offers_total=len(offers), last_known=offer_out(last) if last and not valid else None)
 

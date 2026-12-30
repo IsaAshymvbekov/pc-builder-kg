@@ -3,11 +3,13 @@
 An adapter yields RawListing. It never touches the database, never matches products and never
 decides prices. Everything downstream is identical for every store.
 """
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urljoin
 
 from app.catalog.identity import canonical_brand, cpu_series, detect_brand, strip_brand
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, normalize_value
@@ -101,6 +103,12 @@ def safe_url(url: str | None) -> str | None:
     return url if url.lower().startswith(("https://", "http://")) else None
 
 
+def absolute(link: str | None, page: str | None) -> str | None:
+    """Shops often write photo addresses without the site: "/images/x.jpg" or "//cdn.shop/x.jpg"."""
+    link = (link or "").strip()
+    return urljoin(page, link) if link and page and not re.match(r"[a-z][a-z0-9+.\-]*:", link, re.I) else link or None
+
+
 def parse_money(raw: str | None) -> Decimal | None:
     """'12 500,00 сом' -> 12500.00. Ambiguous input is an error, not a guess."""
     if raw is None or not str(raw).strip():
@@ -157,7 +165,7 @@ class StoreAdapter(ABC):
         if raw.currency.upper() not in ("KGS", "СОМ"):
             raise ListingError(f"Валюта {raw.currency} не поддерживается: цена должна быть в сомах", raw.url)
         raw.title = fix_mixed_script(raw.title)
-        raw.url, raw.image_url = safe_url(raw.url), safe_url(raw.image_url)
+        raw.url, raw.image_url = safe_url(raw.url), safe_url(absolute(raw.image_url, raw.url))
         price = parse_money(raw.price)
         if not price:
             raise ListingError(f"Нет цены у «{raw.title}»", raw.url)

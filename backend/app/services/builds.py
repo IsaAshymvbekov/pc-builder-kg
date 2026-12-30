@@ -12,7 +12,7 @@ from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.security import hash_token, new_token, token_matches
 from app.integrations.registry import ADAPTERS
 from app.models import Build, BuildItem, CpuMotherboardSupport, Product
-from app.repositories.catalog import CatalogRepository, is_valid
+from app.repositories.catalog import CatalogRepository, is_buyable, is_valid
 from app.schemas.public import (
     BuildIn,
     BuildItemIn,
@@ -109,7 +109,8 @@ class BuildService:
         out, total, per_store, chosen = [], Decimal(0), defaultdict(dict), defaultdict(list)
         for line in lines:
             valid = [o for o in offers.get(line.product.id, []) if is_valid(o)]
-            pinned = next((o for o in valid if o.id == line.offer_id), None)
+            # A used part gets into a build only by an explicit choice, never as "the cheapest".
+            pinned = next((o for o in offers.get(line.product.id, []) if o.id == line.offer_id and is_buyable(o)), None)
             offer = pinned or (valid[0] if valid else None)
             if offer:
                 chosen[offer.store].append((offer.external_product_id, line.quantity * computers))

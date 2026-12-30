@@ -11,7 +11,7 @@
 | GET | `/products/{id или slug}` и `/offers`, `/price-history` | Товар |
 | POST | `/builds/evaluate` | Цены и совместимость без сохранения |
 | POST | `/builds/candidates` | Подойдёт ли каждый товар к сборке |
-| POST | `/auto-build/generate` | Подбор по бюджету: `budget_kgs, purpose, resolution, cpu_brand, gpu_brand, upgradable, store_slug`. До трёх планов, либо `problem` и `closest` |
+| POST | `/auto-build/generate` | Подбор по бюджету: `budget_kgs, purpose, resolution, cpu_brand, gpu_brand, upgradable, used, store_slug`. До трёх планов, либо `problem` и `closest` |
 | GET | `/auto-build/showcase` | Главная: самые мощные сборки, видеокарты и процессоры из наличия |
 | POST | `/builds` | Сохранить. `edit_token` возвращается один раз |
 | GET | `/builds/shared/{share_token}` | Открыть по ссылке |

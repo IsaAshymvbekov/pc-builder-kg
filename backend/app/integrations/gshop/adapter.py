@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
+from app.catalog.identity import detect_brand
 from app.catalog.title_facts import plugs
 from app.integrations.base import IntegrationError, ListingError, RawListing
 from app.integrations.crawl import CrawlingAdapter
@@ -160,19 +161,24 @@ def parse_product(html: str, slug: str, category: str) -> RawListing:
     facts, image = read_facts(soup), data.get("image")
     stock = str(offer.get("availability", "")).rsplit("/", 1)[-1]
     state = str(offer.get("itemCondition", "")).rsplit("/", 1)[-1]
+    condition = {"UsedCondition": "used", "RefurbishedCondition": "refurbished"}.get(state, "new")
+    brand = (data.get("brand") or {}).get("name")
+    if condition != "new" and category == "gpu":  # used cards are often listed by chip alone
+        brand = brand or detect_brand(data["name"]) or facts.get("Видеочип/2")
     return RawListing(
-        external_id=slug, title=data["name"], category=category, brand=(data.get("brand") or {}).get("name"),
+        external_id=slug, title=data["name"], category=category, brand=brand,
         mpn=facts.get("Код производителя"), price=str(offer.get("price") or ""),
         currency=offer.get("priceCurrency") or "не указана", url=url,
         image_url=image[0] if isinstance(image, list) and image else image if isinstance(image, str) else None,
         availability={"InStock": "in_stock", "OutOfStock": "out_of_stock", "PreOrder": "on_order",
                       "BackOrder": "on_order"}.get(stock),
-        condition={"UsedCondition": "used", "RefurbishedCondition": "refurbished"}.get(state, "new"),
+        condition=condition,
         specs={k: v for k, v in to_specs(category, facts, data["name"]).items() if v})
 
 
 class GshopAdapter(CrawlingAdapter):
     slug = "gshop"
+    include_used = True
 
     def changed_at(self):
         return sitemap_dates(self._client.get(f"{BASE}/sitemap-products.xml").content)

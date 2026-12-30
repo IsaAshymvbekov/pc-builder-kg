@@ -29,6 +29,7 @@ class OfferOut(BaseModel):
     last_checked_at: datetime | None
     product_url: str | None
     is_valid: bool = Field(description="Цена актуальна, товар новый и в наличии: можно складывать в итог")
+    can_choose: bool = Field(description="Можно взять в сборку вручную: ещё и б/у с актуальной ценой")
 
 
 class SpecOut(BaseModel):
@@ -51,7 +52,7 @@ class ProductCard(BaseModel):
     brand: str
     model: str
     name: str
-    image_url: str | None
+    image_urls: list[str] = Field(description="Фото из всех магазинов: если одно не открылось, берём следующее")
     is_demo: bool
     specs: list[SpecOut]
     best_offer: OfferOut | None = Field(description="Самое дешёвое актуальное предложение")

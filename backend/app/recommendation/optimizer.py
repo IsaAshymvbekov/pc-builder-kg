@@ -36,6 +36,7 @@ class Option:
     price: Decimal
     offer_id: str
     index: tuple[int, int] | int | None = None
+    used: bool = False
 
     def get(self, key):
         return self.part.get(key)

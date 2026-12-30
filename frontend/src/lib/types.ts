@@ -4,11 +4,11 @@ export type Freshness = "fresh" | "aging" | "stale" | "unknown";
 export interface Offer {
   id: string; store_slug: string; store_name: string; price_kgs: string; old_price_kgs: string | null;
   availability: string; condition: string; freshness: Freshness; last_checked_at: string | null;
-  product_url: string | null; is_valid: boolean;
+  product_url: string | null; is_valid: boolean; can_choose: boolean;
 }
 export interface SpecValue { key: string; label: string; unit: string; value: string | number | boolean | string[]; source: string }
 export interface Product {
-  id: string; slug: string; category: string; brand: string; model: string; name: string; image_url: string | null;
+  id: string; slug: string; category: string; brand: string; model: string; name: string; image_urls: string[];
   is_demo: boolean; specs: SpecValue[]; best_offer: Offer | null; offer_prices: string[]; offers_total: number;
   last_known: Offer | null;
 }

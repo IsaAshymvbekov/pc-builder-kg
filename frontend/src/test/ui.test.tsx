@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { ProductImage } from "@/components/products/product-image";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { CompatibilityReport } from "@/components/builder/compatibility";
@@ -7,8 +8,8 @@ import { ProductRow } from "@/components/products/product-row";
 import type { Finding, Offer, Product } from "@/lib/types";
 
 afterEach(cleanup);
-const offer = (o: Partial<Offer>): Offer => ({ id: "o", store_slug: "s", store_name: "Shop", price_kgs: "100.00", old_price_kgs: null, availability: "in_stock", condition: "new", freshness: "fresh", last_checked_at: new Date().toISOString(), product_url: null, is_valid: true, ...o });
-const product: Product = { id: "p", slug: "p", category: "cpu", brand: "AMD", model: "X", name: "AMD X", image_url: null, is_demo: false, specs: [], best_offer: null, offer_prices: [], offers_total: 1, last_known: offer({ is_valid: false, freshness: "stale" }) };
+const offer = (o: Partial<Offer>): Offer => ({ id: "o", store_slug: "s", store_name: "Shop", price_kgs: "100.00", old_price_kgs: null, availability: "in_stock", condition: "new", freshness: "fresh", last_checked_at: new Date().toISOString(), product_url: null, is_valid: true, can_choose: true, ...o });
+const product: Product = { id: "p", slug: "p", category: "cpu", brand: "AMD", model: "X", name: "AMD X", image_urls: [], is_demo: false, specs: [], best_offer: null, offer_prices: [], offers_total: 1, last_known: offer({ is_valid: false, can_choose: false, freshness: "stale" }) };
 
 test("a stale price is never shown as the current one", () => {
   render(<ul><ProductRow product={product} selectable onSelect={() => {}} /></ul>);
@@ -16,7 +17,7 @@ test("a stale price is never shown as the current one", () => {
 });
 test("only valid offers can be chosen", async () => {
   const choose = vi.fn();
-  render(<OffersTable offers={[offer({ id: "a" }), offer({ id: "b", store_name: "Old", is_valid: false, freshness: "stale" })]} onChoose={choose} />);
+  render(<OffersTable offers={[offer({ id: "a" }), offer({ id: "b", store_name: "Old", is_valid: false, can_choose: false, freshness: "stale" })]} onChoose={choose} />);
   const buttons = screen.getAllByRole("button");
   expect(buttons).toHaveLength(1);
   await userEvent.click(buttons[0]!);
@@ -34,4 +35,23 @@ test("selecting a product calls back with it", async () => {
   expect(screen.getByText(/плата — AM4/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: /В сборку/ }));
   expect(pick).toHaveBeenCalledWith(product);
+});
+
+test("a dead photo gives way to the next shop's, then to the drawing", () => {
+  const { container } = render(<ProductImage product={{ ...product, image_urls: ["https://a/1.jpg", "https://b/2.jpg"] }} />);
+  const img = () => container.querySelector("img");
+  expect(img()!.src).toBe("https://a/1.jpg");
+  fireEvent.error(img()!);
+  expect(img()!.src).toBe("https://b/2.jpg");
+  fireEvent.error(img()!);
+  expect(img()).toBeNull();
+  expect(container.querySelector("svg")).not.toBeNull();
+});
+
+test("a used offer can be taken by hand but is never the best price", () => {
+  const choose = vi.fn();
+  render(<OffersTable offers={[offer({ id: "u", condition: "used", is_valid: false, store_name: "Used" })]} onChoose={choose} />);
+  expect(screen.getByText("Б/у")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Взять в Used" }));
+  expect(choose).toHaveBeenCalled();
 });

@@ -19,6 +19,7 @@ NAMES = {"economy": ("Экономная", "Не больше 75% бюджета
          "closest": ("Самая дешёвая подходящая", "Дешевле под эти условия из наличия не собрать.")}
 JOB = {"gaming": "игр", "competitive": "киберспорта", "workstation": "рабочих программ", "programming": "разработки",
        "ai": "нейросетей", "office": "офиса"}
+USED = " Деталь б/у: проверьте её при покупке и уточните гарантию."
 _TTL = 120
 _pools: dict[tuple, tuple[float, dict]] = {}
 
@@ -37,21 +38,22 @@ class AutoBuildService:
         self.compat = CompatibilityService(db)
         self.builds = BuildService(db)
 
-    def _pool(self, store: Store | None) -> dict[str, list[Option]]:
-        key = (str(self.db.get_bind().url), store.id if store else None)
+    def _pool(self, store: Store | None, used: bool = False) -> dict[str, list[Option]]:
+        key = (str(self.db.get_bind().url), store.id if store else None, used)
         cached = _pools.get(key)
         if cached and time.monotonic() - cached[0] < _TTL:
             return cached[1]
         query = (select(ProductOffer).join(ProductOffer.store).join(ProductOffer.product)
                  .options(contains_eager(ProductOffer.product).selectinload(Product.specs))
-                 .where(valid_offer()).order_by(ProductOffer.price_kgs, ProductOffer.id))
+                 .where(valid_offer(used)).order_by(ProductOffer.price_kgs, ProductOffer.id))
         if store:
             query = query.where(ProductOffer.store_id == store.id)
         pool, seen = defaultdict(list), set()
         for o in self.db.scalars(query):
             if o.product_id not in seen:  # sorted by price: the first offer is the cheapest
                 seen.add(o.product_id)
-                pool[o.product.category].append(Option(self.compat.component(o.product), o.price_kgs, str(o.id)))
+                pool[o.product.category].append(Option(self.compat.component(o.product), o.price_kgs, str(o.id),
+                                                       used=o.condition != "new"))
         _pools[key] = (time.monotonic(), dict(pool))
         return _pools[key][1]
 
@@ -66,7 +68,7 @@ class AutoBuildService:
             if not store:
                 raise NotFound("Магазин не найден")
         wish = Wish(data.budget_kgs, data.purpose, data.resolution, data.cpu_brand, data.gpu_brand, data.upgradable)
-        found = Optimizer(self._pool(store), wish).solve(self.compat.check)
+        found = Optimizer(self._pool(store, data.used), wish).solve(self.compat.check)
         out = AutoBuildOut(plans=[self._present(s, p, wish, store) for s, p in found.plans.items()], advice=[])
         where = f" в {store.name}" if store else ""
         if found.missing:
@@ -96,12 +98,12 @@ class AutoBuildService:
 
     def _present(self, style: str, plan: Plan, wish: Wish, store: Store | None) -> AutoPlan:
         title, summary = NAMES[style]
-        items = [BuildItemIn(product_id=o.part.id, quantity=n, offer_id=o.offer_id if store else None)
+        items = [BuildItemIn(product_id=o.part.id, quantity=n, offer_id=o.offer_id if store or o.used else None)
                  for o, n in plan.items.values()]
         return AutoPlan(
             style=style, title=title, summary=summary, evaluation=self.builds.evaluate_items(items),
-            parts=[AutoPart(product_id=o.part.id, offer_id=o.offer_id if store else None, quantity=n,
-                            reason=self._reason(category, o, n, plan, wish))
+            parts=[AutoPart(product_id=o.part.id, offer_id=o.offer_id if store or o.used else None, quantity=n,
+                            reason=self._reason(category, o, n, plan, wish) + (USED if o.used else ""))
                    for category, (o, n) in plan.items.items()])
 
     @staticmethod

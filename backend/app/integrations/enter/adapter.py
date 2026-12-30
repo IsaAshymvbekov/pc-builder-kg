@@ -8,7 +8,7 @@ robots.txt asks for 120 seconds between requests, and PoliteClient keeps to that
 The page does not state stock. Every listed item has a "Купить" button, and that is what in_stock means here.
 """
 import re
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 
 from bs4 import BeautifulSoup
 
@@ -42,13 +42,15 @@ def parse_section(html: str, category: str | None) -> list[RawListing | ListingE
             out.append(ListingError(f"Не разобрана строка «{title[:80]}»"))
             continue
         row = cell.find_parent("tr")
-        image = row.select_one("img[data-zoom]") if row else None
+        zoom = row.select_one("img[data-zoom]") if row else None
+        plain = row.select_one('img[src*="/images/"]') if row else None  # some goods have only the small picture
+        image = (zoom and zoom["data-zoom"]) or (plain and plain["src"]) or None
         out.append(RawListing(
             external_id=product_id["value"], title=title, price=price.get_text(strip=True), category=category,
             sku=sku.get_text(strip=True) if sku else None,
             availability="in_stock" if cell.select_one('[name="addtocart"]') else None,
             url=f"{BASE}{link['href']}" if link and link.get("href", "").startswith("/") else None,
-            image_url=f"{BASE}{image['data-zoom']}" if image and image["data-zoom"].startswith("/") else None))
+            image_url=urljoin(BASE, image) if image and "noimage" not in image.lower() else None))
     return out
 
 

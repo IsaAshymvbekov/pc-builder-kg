@@ -97,12 +97,12 @@ def test_full_run_then_only_what_changed(db):
         return SyncService(db).run(store, GshopAdapter(store.integration_config, client=client))
 
     first = run()
-    new = len(PAGES) - 1  # the used card is skipped
+    new = len(PAGES)  # the used card is stored too, but never as "the price"
     assert (first.offers_created, first.products_created, first.sent_to_review) == (new, new, 0)
     checked = db.scalar(select(func.min(ProductOffer.last_checked_at)))
 
     run()
-    assert site.products() == ["/product/gtx-1650-bu"]  # nothing changed, so known pages were not asked for
+    assert site.products() == []  # nothing changed, so known pages were not asked for
     assert db.scalar(select(func.min(ProductOffer.last_checked_at))) == checked  # and prices did not get younger
     assert db.scalar(select(func.max(ProductOffer.missed_checks))) == 0
 

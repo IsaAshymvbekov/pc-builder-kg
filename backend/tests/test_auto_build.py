@@ -238,3 +238,21 @@ def test_fast_enough_for_a_full_market():
     start = time.perf_counter()
     result = Optimizer(pool, Wish(Decimal(150000))).solve(lambda items: evaluate(Context(items)))
     assert result.plans and time.perf_counter() - start < 3
+
+
+def test_used_parts_only_when_asked(market, shop, sync):
+    used = [RawListing(external_id=f"u{i}", title=t, price=str(p), category="gpu", availability="in_stock", condition="used", brand=b,
+                       specs={"length_mm": "242"}) for i, (t, p, b) in enumerate((
+                           ("Palit GeForce RTX 5070 12GB", 60000, "Palit"), ("MSI GeForce RTX 3060 12GB", 17000, "MSI")))]
+    sync(shop("beta", integration_config={"trusted_names": True}), used)
+    clear_cache()
+    new = ask(market, 75000)["plans"][-1]
+    assert all(x["offer"]["condition"] == "new" for x in new["evaluation"]["lines"])
+    best = ask(market, 75000, used=True)["plans"][-1]
+    card = next(x for x in best["evaluation"]["lines"] if x["product"]["category"] == "gpu")
+    assert "3060" in card["product"]["name"] and card["offer"]["condition"] == "used" and card["pinned"]
+    assert float(best["evaluation"]["total_kgs"]) <= 75000
+    assert any("б/у" in p["reason"] for p in best["parts"])
+    # The catalogue price stays the price of a new one.
+    item = next(p for p in market.get("/api/v1/products?category=gpu").json()["items"] if "5070" in p["name"])
+    assert item["best_offer"]["condition"] == "new" and item["best_offer"]["price_kgs"] == "95000.00"

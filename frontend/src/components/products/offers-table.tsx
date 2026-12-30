@@ -21,7 +21,7 @@ export function OffersTable({ offers, chosen, onChoose }: { offers: Offer[]; cho
             {o.is_valid && best && o.id !== best.id && Number(o.price_kgs) > Number(best.price_kgs) && <p className="text-sm text-muted">+{kgs(Number(o.price_kgs) - Number(best.price_kgs))}</p>}
           </div>
           <div className="col-span-2 flex gap-2 sm:col-span-1 sm:justify-end">
-            {onChoose && o.is_valid && <Button variant={chosen === o.id ? "quiet" : o.id === best?.id ? "primary" : "quiet"} aria-pressed={chosen === o.id} onClick={() => onChoose(o)} aria-label={`Взять в ${o.store_name}`}>{chosen === o.id ? "Выбрано" : "Взять здесь"}</Button>}
+            {onChoose && o.can_choose && <Button variant={chosen === o.id ? "quiet" : o.id === best?.id ? "primary" : "quiet"} aria-pressed={chosen === o.id} onClick={() => onChoose(o)} aria-label={`Взять в ${o.store_name}`}>{chosen === o.id ? "Выбрано" : "Взять здесь"}</Button>}
             {o.product_url && <a href={o.product_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-10 items-center gap-1.5 px-2 text-sm text-link hover:underline">В магазин<ExternalLink size={14} aria-hidden /></a>}
           </div>
         </li>
