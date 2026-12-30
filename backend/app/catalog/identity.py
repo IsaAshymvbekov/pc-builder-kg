@@ -20,7 +20,19 @@ BRANDS = {
     "Hikvision": ["hikvision", "hiksemi"], "Sigma": ["sigma"], "Aeromax": ["aeromax"], "KFA2": ["kfa2"],
     "Galax": ["galax"], "Maxsun": ["maxsun"], "Ardor Gaming": ["ardor gaming", "ardor"], "DEXP": ["dexp"],
     "Lexar": ["lexar"], "KIOXIA": ["kioxia"], "Jungle Leopard": ["jungle leopard"], "Xilence": ["xilence"],
+    "Delux": ["delux"], "Zeppelin": ["zeppelin"], "Puskill": ["puskill"], "Jump": ["jump"], "PNY": ["pny"],
+    "SOYO": ["soyo"], "TwinMOS": ["twinmos"], "AGI": ["agi"], "V-Color": ["v-color"], "KingSpec": ["kingspec"],
+    "SK Hynix": ["sk hynix", "hynix"], "Micron": ["micron"], "Union Memory": ["union memory"], "Phison": ["phison"],
+    "SCY": ["scy"], "BIWIN": ["biwin"], "Acer": ["acer"], "Abacus": ["abacus"], "AirDisk": ["airdisk"],
+    "HP": ["hp", "hpe"], "Dell": ["dell"], "Synology": ["synology"], "HuntKey": ["huntkey"],
+    "Darkflash": ["darkflash"], "XG": ["xg", "x-game"], "ZTO": ["zto"], "Winstar": ["winstar"],
+    "Snowman": ["snowman"], "Ocypus": ["ocypus"], "Indilinx": ["indilinx"], "Cougar": ["cougar"], "AOC": ["aoc"],
+    "GiNZZU": ["ginzzu"],
 }
+# How some shops fill the "brand" field. Not used to search or shorten names: FURY and XPG belong there.
+_FIELD = {"gamerstorm (deepcool)": "DeepCool", "gamerstorm": "DeepCool", "xpg (adata)": "ADATA",
+          "kingston fury": "Kingston"}
+_LINES = {"xpg", "aorus", "hyperx"}  # product lines that point to the maker but stay in the name
 _ALIASES = sorted(((a, b) for b, al in BRANDS.items() for a in al), key=lambda x: -len(x[0]))
 
 _KIND = (
@@ -41,6 +53,8 @@ def canonical_brand(raw: str | None) -> str | None:
     if not raw or not raw.strip():
         return None
     low = raw.strip().lower()
+    if low in _FIELD:
+        return _FIELD[low]
     for alias, brand in _ALIASES:
         if low == alias:
             return brand
@@ -61,7 +75,8 @@ def detect_brand(title: str) -> str | None:
 def strip_brand(text: str, brand: str) -> str:
     """'Процессор AMD Ryzen 5 7600' -> 'Ryzen 5 7600'"""
     for alias in sorted([*BRANDS.get(brand, []), brand.lower()], key=len, reverse=True):
-        text = re.sub(rf"(?<![\w]){re.escape(alias)}(?![\w])", " ", text, count=1, flags=re.I)
+        if alias not in _LINES:
+            text = re.sub(rf"(?<![\w]){re.escape(alias)}(?![\w])", " ", text, count=1, flags=re.I)
     return re.sub(r"\s+", " ", _KIND_RE.sub(" ", text)).strip(" ,-–—")
 
 

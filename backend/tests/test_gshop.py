@@ -151,4 +151,4 @@ def test_used_and_new_do_not_flood_review(db, shop, sync):
     assert (run.products_created, run.sent_to_review) == (4, 0)
     other = sync(shop("beta", integration_config={"trusted_names": True}),
                  [gpu("z", title="AMD Ryzen 5 7600 MPK", brand="AMD", mpn=None, category="cpu", specs={})])
-    assert other.sent_to_review == 1  # another shop's near-match still needs a person
+    assert (other.products_created, other.sent_to_review) == (0, 0)  # MPK is the same chip in another box

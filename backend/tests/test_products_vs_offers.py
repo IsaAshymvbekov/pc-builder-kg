@@ -173,8 +173,37 @@ def test_money_is_exact(db, shop, sync, client):
     assert Decimal(p["best_offer"]["price_kgs"]) == Decimal("0.10")
 
 
-def test_same_name_with_another_code_is_a_separate_product(db, shop, sync):
+def test_same_name_with_another_code_is_one_card(db, shop, sync):
+    """Makers use several code systems for one card, so an equal name and equal specs decide."""
     from tests.conftest import gpu
     first = sync(shop("one"), [gpu("1", mpn="912-V516-012")])
-    second = sync(shop("two"), [gpu("2", mpn="912-V516-099")])
+    second = sync(shop("two"), [gpu("2", mpn="G5060-8V2C"), gpu("3", mpn="G5060-8V2CW", title="MSI GeForce RTX 4060 VENTUS 2X WHITE 8G OC")])
     assert (first.products_created, second.products_created, second.sent_to_review) == (1, 1, 0)
+
+
+def test_tidy_joins_what_was_stored_apart_and_respects_people(db, shop, sync):
+    from app.services.offers import OfferService
+    from app.services.tidy import tidy
+    from tests.conftest import gpu
+    trusted = {"trusted_names": True}
+    a, b = shop("one", integration_config=trusted), shop("two", integration_config=trusted)
+    cpu = dict(category="cpu", brand="AMD", mpn=None, specs={"socket": "AM5"})
+    sync(a, [gpu("1", title="AMD Ryzen 5 7500F", **cpu), gpu("2", title="AMD Ryzen 7 7700", **cpu), gpu("9", title="ASUS GeForce RTX 5060 Dual OC", brand="ASUS", mpn=None, specs={})])
+    sync(b, [gpu("3", title="CPU AMD RYZEN 5 7500F (AM5, 6 Cores/12 Threads)", **cpu), gpu("4", title="AMD Ryzen 7 7700", **cpu)])
+    assert count(db, Product) == 3  # recognised at once
+    offers = OfferService(db)
+    three = db.scalar(select(ProductOffer).where(ProductOffer.external_product_id == "3"))
+    four = db.scalar(select(ProductOffer).where(ProductOffer.external_product_id == "4"))
+    # As older versions of the program left them: a twin under a long name, and an offer in the queue.
+    twin = offers.products.create(category="cpu", brand="AMD", model="CPU RYZEN 5 7500F (AM5, 6 Cores/12 Threads)", specs={"socket": "AM5"})
+    three.product_id = twin.id
+    offers.unlink(four.id)
+    db.commit()
+    report = tidy(db)
+    db.expire_all()
+    assert report["merged"] == 1 and three.product.name == "AMD Ryzen 5 7500F"
+    assert four.match_status == "needs_review"  # a person separated it, so the program does not argue
+    assert tidy(db)["merged"] == 0
+    four.match_reason = "Есть похожие товары, точного совпадения нет"
+    db.commit()
+    assert tidy(db)["resolved"] == 1 and four.product.name == "AMD Ryzen 7 7700"

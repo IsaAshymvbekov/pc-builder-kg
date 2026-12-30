@@ -13,7 +13,15 @@ from urllib.parse import urljoin
 
 from app.catalog.identity import canonical_brand, cpu_series, detect_brand, strip_brand
 from app.catalog.registry import CATEGORIES, SPEC_INDEX, normalize_value
-from app.catalog.title_facts import facts_from_title, fix_mixed_script, guess_category, mpn_from_title, short_model
+from app.catalog.sameness import display_model
+from app.catalog.title_facts import (
+    facts_from_title,
+    fix_mixed_script,
+    guess_category,
+    is_case_fan,
+    mpn_from_title,
+    short_model,
+)
 from app.compatibility.platforms import platform_facts
 
 
@@ -171,6 +179,8 @@ class StoreAdapter(ABC):
             raise ListingError(f"Нет цены у «{raw.title}»", raw.url)
         old = parse_money(raw.old_price)
         category = raw.category if raw.category in CATEGORIES else guess_category(raw.title)
+        if category in ("case", "psu", "cooler") and is_case_fan(raw.title):
+            category = "fan"
         raw.mpn = raw.mpn or mpn_from_title(raw.title)
         brand = canonical_brand(raw.brand) or detect_brand(raw.title)
         model = (raw.model or "").strip() or None
@@ -193,6 +203,8 @@ class StoreAdapter(ABC):
             specs["series"] = s
         for key, value in platform_facts(category, specs).items():
             specs.setdefault(key, value)
+        if model:
+            model = display_model(category, model, specs)[:200]
         condition = _CONDITION.get((raw.condition or "").strip().lower())
         if condition is None:
             raise ListingError(f"Неизвестное состояние товара «{raw.condition}»", raw.url)

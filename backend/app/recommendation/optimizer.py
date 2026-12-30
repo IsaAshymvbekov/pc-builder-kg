@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
+from app.catalog.sameness import NO_BRAND
 from app.compatibility.engine import Component, Context, Report, estimate_power
 from app.compatibility.platforms import platform_status, series_of
 from app.recommendation.performance import cpu_index, gpu_index, gpu_power
@@ -112,6 +113,10 @@ class Optimizer:
         self.psus = [o for o in pool.get("psu", ()) if o.get("wattage") and (o.get("form_factor") or "ATX") == "ATX"]
         self.cases, self.coolers = list(pool.get("case", ())), [
             o for o in pool.get("cooler", ()) if o.get("supported_sockets") and o.get("cooler_type") == "air"]
+        # A nameless drive or power supply is no place to save, unless there is nothing else.
+        for name in ("rams", "ssds", "psus", "cases", "coolers", "boards"):
+            named = [o for o in getattr(self, name) if not o.part.name.startswith(NO_BRAND)]
+            setattr(self, name, named or getattr(self, name))
         self._cache: dict = {}
 
     @staticmethod
@@ -181,7 +186,7 @@ class Optimizer:
         need = cpu.get("max_power") or (cpu.get("tdp") or 95) * 1.35
         options = [o for o in self.coolers if cpu.get("socket") in o.get("supported_sockets")
                    and (o.get("tdp_rating") or 0) >= need]
-        return _cheapest(options)
+        return _cheapest(self._worthy(options, float(cpu.price) * 0.05))
 
     @staticmethod
     def _worthy(options: list[Option], floor: float) -> list[Option]:

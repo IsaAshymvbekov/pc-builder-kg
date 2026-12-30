@@ -3,12 +3,16 @@ from datetime import datetime
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.catalog.sameness import credible_code
 from app.core.errors import Conflict, Invalid, NotFound
 from app.integrations.base import NormalizedListing, RawListing
 from app.integrations.registry import build_adapter
 from app.models import MatchCandidate, PriceHistory, Product, ProductOffer, Store
 from app.services.matching import MatchDecision, ProductMatchingService
 from app.services.products import ProductService
+
+# Shops sell one processor boxed and loose, so these describe an offer. Copied, they would promise a cooler.
+PER_OFFER = ("packaging", "boxed_cooler")
 
 
 class OfferService:
@@ -32,7 +36,7 @@ class OfferService:
                        store: Store) -> str:
         if decision.action == "create":
             decision.product = self.products.create(
-                category=item.category, brand=item.brand, model=item.model, mpn=item.raw.mpn,
+                category=item.category, brand=item.brand, model=item.model, mpn=credible_code(item.raw.mpn),
                 gtin=item.raw.gtin, image_url=item.raw.image_url, specs=item.specs,
                 source="demo" if store.is_demo else "store", is_demo=store.is_demo)
         offer.match_method, offer.match_reason = decision.method, decision.reason
@@ -62,7 +66,7 @@ class OfferService:
     def _fill_gaps(self, product: Product, specs: dict, store: Store):
         """A second shop may add facts the first one lacked, but never overwrites them."""
         known = {s.key for s in product.specs}
-        self.products.set_specs(product, {k: v for k, v in specs.items() if k not in known},
+        self.products.set_specs(product, {k: v for k, v in specs.items() if k not in known and k not in PER_OFFER},
                                 "demo" if store.is_demo else "store")
 
     # --- manual review ---

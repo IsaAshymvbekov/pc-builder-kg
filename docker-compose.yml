@@ -27,7 +27,8 @@ services:
   migrate:
     <<: *backend
     restart: "no"
-    command: sh -c "alembic upgrade head && python -m app.cli seed-stores"
+    # Tidying must never keep the site from starting.
+    command: sh -c "alembic upgrade head && python -m app.cli seed-stores && (python -m app.cli tidy || true)"
     depends_on: { db: { condition: service_healthy } }
 
   api:

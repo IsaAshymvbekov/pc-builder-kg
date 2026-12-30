@@ -11,6 +11,7 @@ from app.db.session import get_sessionmaker
 from app.integrations.registry import UNSCHEDULED, build_adapter
 from app.models import ParserRun, Store
 from app.services.sync import SyncService
+from app.services.tidy import tidy
 
 log = logging.getLogger(__name__)
 celery = Celery("pcb", broker=get_settings().redis_url)
@@ -47,12 +48,16 @@ def sync_store(store_id: str, source: str = "schedule"):
         store = db.get(Store, uuid.UUID(store_id))
         if not store or store.status == "disabled":
             return
+        if source == "schedule" and store not in due_stores(db):
+            return  # queued several times while a long walk kept the worker busy
         try:
             run = SyncService(db).run(
                 store, build_adapter(store.integration_type, store.integration_config), source=source)
         except Conflict:
             log.info("sync skipped store=%s: already running", store.slug)
             return
+        if run.sent_to_review:
+            tidy(db)
         # Failure shows up as a status; recovery clears it. Offers simply age into "stale".
         if run.status == "failed" and store.status == "active":
             store.status, store.status_note = "error", run.note or "Все строки источника с ошибками"

@@ -24,7 +24,7 @@ def find(client, category, text):
 def full_build(c):
     return [{"product_id": find(c, cat, name)["id"]} for cat, name in (
         ("cpu", "5 7600"), ("motherboard", "B650M"), ("ram", "2x16 6000"), ("gpu", "RTX 4060 Dual"),
-        ("ssd", "1TB"), ("psu", "Gold 750"), ("case", "Air Mesh"), ("cooler", "Tower 120"))]
+        ("ssd", "1 ТБ"), ("psu", "Gold 750"), ("case", "Air Mesh"), ("cooler", "Tower 120"))]
 
 
 def test_health(client):

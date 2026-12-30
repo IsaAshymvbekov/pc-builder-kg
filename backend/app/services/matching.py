@@ -10,6 +10,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.catalog import identity as idn
+from app.catalog.sameness import NO_BRAND, credible_code, display_model, essence, same
 from app.integrations.base import NormalizedListing
 from app.models import Product, ProductOffer, Store
 
@@ -39,6 +40,10 @@ def spec_conflicts(category: str, listing_specs: dict, product: Product) -> list
             if k in listing_specs and k in known and str(listing_specs[k]).lower() != str(known[k]).lower()]
 
 
+def essence_of(p: Product):
+    return essence(p.category, p.brand, p.model, {s.key: s.value for s in p.specs}, p.manufacturer_part_number)
+
+
 class ProductMatchingService:
     def __init__(self, db: Session):
         self.db = db
@@ -48,9 +53,13 @@ class ProductMatchingService:
                                     .where(Product.merged_into_id.is_(None), *where).limit(10)))
 
     def decide(self, item: NormalizedListing, *, store: Store) -> MatchDecision:
-        is_demo = store.is_demo
+        is_demo, trusted = store.is_demo, bool(store.integration_config.get("trusted_names"))
+        self.trusted = trusted
         gtin = idn.normalize_gtin(item.raw.gtin)
-        mpn = idn.normalize_mpn(item.raw.mpn)
+        mpn = idn.normalize_mpn(credible_code(item.raw.mpn))
+        if trusted and item.category and not item.brand:
+            # No maker named: a card of its own, never "the same" as somebody else's nameless part.
+            item.brand, item.model = NO_BRAND, item.model or display_model(item.category, item.raw.title, item.specs)
         if not item.category or not item.brand or not item.model:
             return MatchDecision("review", reason="Не определены категория, бренд или модель",
                                  candidates=self._similar(item, store))
@@ -62,6 +71,11 @@ class ProductMatchingService:
         if mpn and (hits := self._live(func.lower(Product.brand) == item.brand.lower(),
                                        Product.mpn_normalized == mpn, same_world)):
             return self._guard(item, hits[0], "mpn", "Совпали бренд и артикул производителя", mpn, gtin)
+
+        if twin := self._twin(item, store):
+            return MatchDecision("match", method="brand_model", reason="Тот же товар, записан иначе", product=twin)
+        if trusted:
+            return MatchDecision("create", method="new_product", reason="Новый товар: такого ещё нет")
 
         key = idn.model_key(item.model)
         hits = self._live(Product.category == item.category, func.lower(Product.brand) == item.brand.lower(),
@@ -78,9 +92,22 @@ class ProductMatchingService:
                                  candidates=similar)
         if gtin or mpn:
             return MatchDecision("create", method="new_product", reason="Новый товар с кодом производителя")
-        if store.integration_config.get("trusted_names"):
-            return MatchDecision("create", method="new_product", reason="Новый товар: магазин ведёт точные названия")
         return MatchDecision("review", reason="Нет штрихкода и артикула производителя: подтвердите новый товар")
+
+    def _twin(self, item: NormalizedListing, store: Store) -> Product | None:
+        """The same thing under another name. Never a product this shop already sells as a separate line."""
+        mine = essence(item.category, item.brand, item.raw.title, item.specs, item.raw.mpn)
+        if not mine:
+            return None
+        taken = exists().where(ProductOffer.product_id == Product.id, ProductOffer.store_id == store.id,
+                               ProductOffer.condition == item.condition,
+                               ProductOffer.external_product_id != item.raw.external_id)
+        for p in self.db.scalars(select(Product).options(selectinload(Product.specs)).where(
+                Product.merged_into_id.is_(None), Product.is_demo.is_(store.is_demo), Product.category == item.category,
+                func.lower(Product.brand) == item.brand.lower(), ~taken).order_by(Product.created_at, Product.id)):
+            if same(mine, essence_of(p)):
+                return p
+        return None
 
     def _guard(self, item, product, method, reason, mpn, gtin) -> MatchDecision:
         """Even a code match is refused when other evidence contradicts it."""
@@ -93,10 +120,10 @@ class ProductMatchingService:
             problems.append("разные штрихкоды")
         if method != "gtin" and mpn and product.mpn_normalized and mpn != product.mpn_normalized:
             problems.append(f"артикул: {item.raw.mpn} ≠ {product.manufacturer_part_number}")
-        if method == "brand_model" and len(problems) == 1 and problems[0].startswith("артикул:"):
-            # Makers give every version its own code: another colour, box or revision. A spare twin in the
-            # catalogue is untidy, a price of a different version is wrong.
-            return MatchDecision("create", method="new_product", reason=f"Другая версия, {problems[0]}")
+        if problems and self.trusted and method == "mpn":
+            # One code for a whole series ("IND-S325S" for 120 GB and 1 TB): the code proves nothing here.
+            item.raw.mpn = None
+            return MatchDecision("create", method="new_product", reason=f"Другая версия: {'; '.join(problems)}")
         if problems:
             why = f"{reason}, но есть противоречия: {'; '.join(problems)}"
             return MatchDecision("review", reason=why, candidates=[(product, Decimal("0.500"), why)])

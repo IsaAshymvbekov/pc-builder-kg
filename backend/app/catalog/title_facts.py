@@ -26,6 +26,15 @@ def guess_category(text: str) -> str | None:
     return _KINDS[min(hits)[1]][0] if hits else None
 
 
+def not_a_part(title: str) -> bool:
+    """Adapters and the like that shops keep on the shelves with real parts."""
+    return bool(re.match(r"\W*(?:переходник|адаптер|кабел|аксессуар|кронштейн|салазк|riser)", title, re.I))
+
+
+def is_case_fan(title: str) -> bool:
+    return bool(re.search(r"кулер для корпуса|case cooler|cooler for (?:psu|case)", title, re.I))
+
+
 def mpn_from_title(title: str) -> str | None:
     """'... 3DP+HDMI (ZT-B50600F2-10M)' -> 'ZT-B50600F2-10M'"""
     for inner in reversed(re.findall(r"[(\[]\s*([^()\[\]\s]{8,40})\s*[)\]]", title)):
@@ -53,6 +62,7 @@ def fix_mixed_script(text: str) -> str:
 def short_model(title: str) -> str:
     """Drop bracketed spec lists and part numbers: they are data, not the name."""
     out = re.sub(r"\s*\[[^\]]*\]", "", title)
+    out = re.sub(r"\(([^()]*)\([^()]*\)", r"(\1", out)  # brackets inside brackets
     out = re.sub(r"\s*\((?:[^()]*[,/][^()]*|[A-Z0-9\-]{8,})\)?", "", out)
     return re.sub(r"\s+", " ", out).strip(" ,") or title
 

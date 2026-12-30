@@ -139,8 +139,8 @@ def _canon_text(key: str, raw: str) -> str:
         c = re.sub(r"^(SOCKET|СОКЕТ|INTEL|AMD)+", "", compact)
         if re.fullmatch(r"\d{4}(V2)?", c):
             c = "LGA" + c
-        return c.removesuffix("V2")
-    if key == "chipset" and (m := re.search(r"\b([ABHQWXZ]\d{2,3}E?)\b", s.upper())):
+        return re.sub(r"\(.*", "", c).removesuffix("V2")
+    if key == "chipset" and (m := re.search(r"\b([ABHQWXZ]\d{2,3}E?)A?\b", s.upper())):
         return m[1]
     if key == "form_factor":
         if compact in _FORM:

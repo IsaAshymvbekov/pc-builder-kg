@@ -103,7 +103,7 @@ def test_excel_price_list_as_people_make_it(db, shop):
     assert offers["297328"].price_kgs == 54335 and offers["297329"].availability_status == "out_of_stock"
     zotac = offers["297328"].product
     assert zotac.manufacturer_part_number == "ZT-B50600F2-10M"
-    assert zotac.name == "Zotac GeForce RTX 5060 AMP CORE 8GB GDDR7 128bit 2xFan 3DP+HDMI"
+    assert zotac.name == "Zotac GeForce RTX 5060 AMP CORE 8GB"
     cpu = {s.key: s.value for s in offers["111"].product.specs}
     assert cpu["socket"] == "LGA1700" and cpu["boxed_cooler"] is False
 
@@ -153,7 +153,7 @@ def test_delta_product():
     raw = parse_product(GPU, "videokarta-msi", "gpu")
     n = DeltaAdapter(client=object()).normalize_product(raw)
     assert (n.brand, n.model, n.price_kgs, n.availability, raw.sku) == (
-        "MSI", "GeForce RTX 5060 8G GAMING OC PCI-E 5.0", 54050, "in_stock", "34283")
+        "MSI", "GeForce RTX 5060 8G GAMING OC", 54050, "in_stock", "34283")
     assert n.specs == dict(gpu_chip="RTX 5060", gpu_vendor="NVIDIA", memory_type="GDDR7", vram_gb=8, board_power=155,
                            recommended_psu=550, length_mm=248, thickness_mm=41, pcie_8pin=1, pcie_16pin=0)
 

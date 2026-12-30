@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urljoin
 
 from bs4 import BeautifulSoup
 
-from app.catalog.title_facts import guess_category
+from app.catalog.title_facts import guess_category, not_a_part
 from app.integrations.base import HealthStatus, IntegrationError, ListingError, RawListing, StoreAdapter
 from app.integrations.http import PoliteClient
 
@@ -78,7 +78,8 @@ class EnterAdapter(StoreAdapter):
                     yield item
                     continue
                 item.category = item.category or guess_category(item.title)
-                if item.external_id in seen or item.category is None or re.search(r"\bCMP\s?\d+HX", item.title):
+                junk = not_a_part(item.title) or re.search(r"\bCMP\s?\d+HX", item.title)
+                if item.external_id in seen or item.category is None or junk:
                     continue  # repeats, thermal paste and the like, mining cards without video outputs
                 seen.add(item.external_id)
                 yield item

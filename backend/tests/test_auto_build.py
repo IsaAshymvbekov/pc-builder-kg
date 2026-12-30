@@ -140,7 +140,7 @@ def test_strong_machine_has_no_weak_spots(market):
                 ram = next(x for x in p["parts"] if x["product_id"] == next(
                     y["product"]["id"] for y in p["evaluation"]["lines"] if y["product"]["category"] == "ram"))
                 assert ram["quantity"] == 2 or "2x" in n["ram"]
-                assert "1TB" in n["ssd"] and "A620" not in n["motherboard"] and "H610" not in n["motherboard"]
+                assert "1 ТБ" in n["ssd"] and "A620" not in n["motherboard"] and "H610" not in n["motherboard"]
 
 
 def test_front_window_shows_the_strongest(market):
@@ -168,7 +168,7 @@ def test_catalogue_starts_with_the_strongest(market):
     assert "5070" in gpus[0] and "GT 710" in gpus[-1]
     assert got(category="gpu", page_size=2, page=2) == gpus[2:4]
     assert "GT 710" in got(category="gpu", sort="price_asc")[0]
-    assert "PK750D" in got(category="psu")[0] and "1TB" in got(category="ssd")[0]
+    assert "PK750D" in got(category="psu")[0] and "1 ТБ" in got(category="ssd")[0]
     assert "ECC" not in got(category="ram")[0] and "SO-DIMM" not in got(category="ram")[0]
     assert [c for c in ("5070", "7800X3D") if any(c in n for n in got()[:2])] == ["5070", "7800X3D"]
 

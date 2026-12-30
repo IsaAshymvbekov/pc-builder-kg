@@ -1,4 +1,4 @@
-"""python -m app.cli seed-stores | has-admin | create-admin EMAIL | seed-demo | clear-demo"""
+"""python -m app.cli seed-stores | tidy | has-admin | create-admin EMAIL | seed-demo | clear-demo"""
 import getpass
 import os
 import sys
@@ -63,6 +63,11 @@ def main():
     with get_sessionmaker()() as db:
         if args[0] == "seed-stores":
             seed_stores(db)
+        elif args[0] == "tidy":
+            from app.services.tidy import tidy
+            r = tidy(db)
+            print(f"Порядок в каталоге: переименовано {r['renamed']}, объединено {r['merged']}, "
+                  f"разобрано {r['resolved']}, осталось на проверку {r['left']}")
         elif args[0] == "has-admin":
             sys.exit(0 if db.scalar(select(User.id).where(User.role == "admin").limit(1)) else 1)
         elif args[0] == "create-admin" and len(args) == 2:
