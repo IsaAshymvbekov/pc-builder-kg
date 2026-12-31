@@ -182,7 +182,7 @@ class StoreAdapter(ABC):
         if category in ("case", "psu", "cooler") and is_case_fan(raw.title):
             category = "fan"
         raw.mpn = raw.mpn or mpn_from_title(raw.title)
-        brand = canonical_brand(raw.brand) or detect_brand(raw.title)
+        brand = canonical_brand(raw.brand) or detect_brand(re.sub(r"(?i)поддержка.*?platforms", " ", raw.title))
         model = (raw.model or "").strip() or None
         if brand:
             model = strip_brand(model or short_model(raw.title), brand)[:200] or None

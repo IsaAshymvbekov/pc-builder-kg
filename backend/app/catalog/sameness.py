@@ -93,8 +93,9 @@ def essence(category: str, brand: str, name: str, specs: dict, mpn: str | None =
         for m in _CODE.findall(t):
             codes.add(normalize_mpn(m) or m)
         t = _CODE.sub(" ", t)
-        t = re.sub(r"\([^)]*\)?", " ", t)
+        t = re.sub(r"\((?![a-z]{1,3}\))[^)]*\)?", " ", t)  # "Wave (S)" and "Wave (P)" are two drives
     else:
+        t = re.sub(r"(?<=[a-z0-9])\s?\+(?=[\s,(\[]|$)", " plus ", t)
         t = re.sub(r"\((?:(?=[^)]*[,/:\d]).*|[^)]{16,}\)?)", " ", t)
         t = re.split(r",(?!\d)|(?<!\d),", t)[0]
     for alias in sorted([*BRANDS.get(brand, []), brand.lower()], key=len, reverse=True):
@@ -110,7 +111,6 @@ def essence(category: str, brand: str, name: str, specs: dict, mpn: str | None =
         t = re.sub(r"\b\d{1,2}\s?g(?:b|d\d)?\b|pci-?e?\s*\d\.\d|\bgddr\w+|\b\d\s?x?\s?(?:fan|dp|hdmi)\b", " ", t)
         specs = {**specs, "gpu_chip": chip}
     if category == "motherboard":
-        t = re.sub(r"\+(?=\s|$)", " plus ", t)
         t = re.sub(r"\b(?:ddr|d)[345]\b|\blga\s?\d+|\bam[45]\b|m-?atx|e-?atx|mini-?itx", " ", t)
     if category == "ram":
         t = re.sub(r"\bddr\d\w?\b|\bpc\d?-?\s?\d{4,5}\b|\bcl\s?\d+(?:-\d+)*|\b\d\s?[xх×*]\s?\d+\s?(?:gb|гб)?|\b288\b|"
@@ -183,7 +183,7 @@ def same(a: Essence | None, b: Essence | None) -> bool:
 
 # --- one readable name ---
 
-_LEAD = re.compile(r"^(?:(?:cpu|mb|vga card|case|power supply|power unit|ssd|hdd|корпус|компьютерный корпус|"
+_LEAD = re.compile(r"^(?:(?:cpu|mb|vga card|vga|case|power supply|power unit|ssd|hdd|корпус|компьютерный корпус|"
                    r"блок питания|процессор|материнская плата|видеокарта|кулер(?: для процессора|"
                    r" для корпуса)?|оперативная память|"
                    r"твердотельный накопитель|накопитель|ж[её]сткий диск|для пк|lga\s?\d+(?:v2)?|am[45]|"
@@ -224,12 +224,16 @@ def display_model(category: str | None, model: str, specs: dict) -> str:
             out = re.sub(rf"^{spelled}\s+(?:GAMING\s+)?", "", out, flags=re.I)
         out = re.sub(r"\s+(?:GDDR\w+|PCI-?E \d\.\d|\d+bit)\b.*$", "", out, flags=re.I)
     if category in ("ram", "ssd", "hdd") and specs.get("capacity_gb") and re.search(
-            r"PC\d?-?\d{4,5}|\d(?:GB|TB)\b|rpm|Read|накопитель|Cache|\d{4} (?:ГБ|GB)|UDIMM|,", out, re.I):
-        words = re.sub(r"\([^)]*\)?|\[[^\]]*\]?", " ", out)
+            r"PC\d?-?\d{4,5}|\d-?Pin|HS-|\d(?:GB|TB)\b|rpm|Read|накопитель|Cache|\d{4} (?:ГБ|GB)|UDIMM|,", out, re.I):
+        words = re.sub(r"\((?![A-Za-z]{1,3}\))[^)]*\)?|\[[^\]]*\]?", " ", out)
+        words = re.sub(r"\bHS-?\s?(?:SSD)?-|\b\d[.,]\d+\s?V\b|\bCL\s?\d+(?:-\d+)*\b|\b\d+-?Pin\b|"
+                       r"\b(?:Desktop|PMIC|Non-ECC)\b|\bПоддержка\b.*?\bPlatforms\b|"
+                       r"\bwith\b[^,]*|\bMade in \w+", " ", words, flags=re.I)
         words = re.split(r"\bRead\b|\bчтение\b", words)[0]
         words = re.sub(r"\b[23][.,]5(?:\"+|\b)", " ", words).replace(",", " ")
         words = re.sub(r"\bPC\d?-?\s?\d{4,5}\b|\b\d+(?:[.,]\d+)?\s?(?:GB|TB|ГБ|ТБ|MB|MHz|МГц|rpm|prm|Pin)\b|"
-                       r"\b(?:UDIMM|DIMM|накопитель|NVMe|SATA\w*|PCI-?E|SSD|HDD|Cache|BULK)\b|\bM\.?2\b|\b22\d\d\b|\bGen\s?\d(?:x\d)?|"
+                       r"\b(?:UDIMM|DIMM|накопитель|NVMe|SATA\w*|PCI-?E|SSD|HDD|Cache|BULK)\b|"
+                       r"\bM\.?2\b|\b22\d\d\b|\bGen\s?\d(?:x\d)?|"
                        r"\b[23][.,]5(?:\"+|\b)|\bDDR\d\b|/", " ", words, flags=re.I)
         words = re.sub(r"\s+", " ", words).strip(" -,")
         size = _size(specs["capacity_gb"])

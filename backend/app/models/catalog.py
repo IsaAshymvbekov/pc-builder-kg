@@ -111,7 +111,7 @@ class ProductSpecification(IdMixin, Base):
     def value(self):
         if self.value_num is not None:
             n = self.value_num
-            return int(n) if n == n.to_integral_value() else float(n)
+            return int(n) if n == int(n) else float(n)  # Decimal from the database, plain number before that
         for v in (self.value_text, self.value_bool, self.value_list):
             if v is not None:
                 return v

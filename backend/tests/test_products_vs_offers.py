@@ -231,3 +231,40 @@ def test_one_bad_line_does_not_stop_the_rest(db, shop, sync, monkeypatch):
     assert (report["resolved"], report["left"]) == (2, 1)
     assert by["2"].match_status == "matched" and by["3"].match_status == "rejected"
     assert by["1"].match_reason == "Не удалось разобрать: TypeError: неожиданное значение"
+
+
+def test_siblings_with_a_borrowed_code_part_ways(db, shop, sync):
+    """DNS gives "Eagle ICE" the code of "Eagle", and sells one processor boxed and loose."""
+    from app.services.tidy import tidy
+    from tests.conftest import gpu
+    trusted = {"trusted_names": True}
+    a, b = shop("one", integration_config=trusted), shop("two", integration_config=trusted)
+    vga = dict(brand="Gigabyte", mpn="GVN506TEAGLE8", specs={"gpu_chip": "RTX 5060 Ti", "vram_gb": "8"})
+    cpu = dict(category="cpu", brand="Intel", specs={"socket": "LGA1851"}, mpn="BX80768225F")
+    sync(a, [gpu("1", title="GIGABYTE GeForce RTX 5060 Ti EAGLE OC", **vga), gpu("2", title="GIGABYTE GeForce RTX 5060 Ti EAGLE ICE OC", **vga),
+             gpu("3", title="Процессор Intel Core Ultra 5 225F OEM", **cpu), gpu("4", title="Процессор Intel Ultra 5-225F BOX", **cpu)])
+    assert count(db, Product) == 4
+    sync(b, [gpu("5", title="Gigabyte GeForce RTX 5060 Ti Eagle OC, чёрный", **{**vga, "mpn": None})])
+    offers = {o.external_product_id: o for o in db.scalars(select(ProductOffer))}
+    assert offers["5"].product_id == offers["1"].product_id
+    # As the earlier version stored it: ICE on the card of the plain one.
+    offers["2"].product_id, offers["2"].match_method = offers["1"].product_id, "mpn"
+    db.commit()
+    first, second = tidy(db), tidy(db)
+    db.expire_all()
+    assert (first["split"], first["resolved"], second["split"]) == (1, 1, 0)
+    assert offers["2"].product_id != offers["1"].product_id and "ICE" in offers["2"].product.name
+    assert offers["1"].product.name == "Gigabyte GeForce RTX 5060 Ti Eagle OC, чёрный"  # the calmer of two names
+
+
+def test_queue_with_numbers_in_new_cards(db, shop, sync):
+    """A card made a moment ago holds plain numbers, one from the database holds Decimals."""
+    from app.services.tidy import tidy
+    from tests.conftest import gpu
+    store = shop("one")
+    ssd = dict(category="ssd", brand="Hikvision", mpn=None)
+    sync(store, [gpu(str(i), title=f"SSD HIKVISION HIKSEMI HS-SSD-WAVE({x}) {c}GB", specs={"capacity_gb": str(c)}, **ssd) for i, (x, c) in enumerate((("S", 256), ("P", 256), ("S", 512)))])
+    store.integration_config = {"trusted_names": True}
+    db.commit()
+    assert tidy(db)["left"] == 0
+    assert sorted(p.name for p in db.scalars(select(Product))) == ["Hikvision WAVE(P) 256 ГБ", "Hikvision WAVE(S) 256 ГБ", "Hikvision WAVE(S) 512 ГБ"]

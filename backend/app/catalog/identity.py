@@ -27,7 +27,7 @@ BRANDS = {
     "HP": ["hp", "hpe"], "Dell": ["dell"], "Synology": ["synology"], "HuntKey": ["huntkey"],
     "Darkflash": ["darkflash"], "XG": ["xg", "x-game"], "ZTO": ["zto"], "Winstar": ["winstar"],
     "Snowman": ["snowman"], "Ocypus": ["ocypus"], "Indilinx": ["indilinx"], "Cougar": ["cougar"], "AOC": ["aoc"],
-    "GiNZZU": ["ginzzu"],
+    "GiNZZU": ["ginzzu"], "Addlink": ["addlink"],
 }
 # How some shops fill the "brand" field. Not used to search or shorten names: FURY and XPG belong there.
 _FIELD = {"gamerstorm (deepcool)": "DeepCool", "gamerstorm": "DeepCool", "xpg (adata)": "ADATA",

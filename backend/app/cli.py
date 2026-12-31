@@ -67,6 +67,7 @@ def main():
             from app.services.tidy import tidy
             r = tidy(db)
             print(f"Порядок в каталоге: переименовано {r['renamed']}, объединено {r['merged']}, "
+                  f"разделено {r['split']}, "
                   f"разобрано {r['resolved']}, осталось на проверку {r['left']}")
         elif args[0] == "has-admin":
             sys.exit(0 if db.scalar(select(User.id).where(User.role == "admin").limit(1)) else 1)

@@ -1,8 +1,10 @@
+
 """Deciding whether two shops are selling the same thing.
 
 Automatic only on hard evidence. Anything softer goes to a human with the reasons attached: a wrong
 merge shows people a price for a different product, an unmerged duplicate merely looks untidy.
 """
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -44,6 +46,20 @@ def essence_of(p: Product):
     return essence(p.category, p.brand, p.model, {s.key: s.value for s in p.specs}, p.manufacturer_part_number)
 
 
+def _packing(title: str) -> str | None:
+    m = re.search(r"\b(box|oem|tray|wof|mpk)\b", title, re.I)
+    return {"tray": "oem", "wof": "box"}.get(m[1].lower(), m[1].lower()) if m else None
+
+
+def line_key_of(category, brand, title: str, raw: dict):
+    e = essence(category, brand, title, {}, raw.get("mpn"))
+    return (e.words, "white" in e.colours, _packing(title) if category == "cpu" else None) if e else None
+
+
+def line_key(item: NormalizedListing):
+    return line_key_of(item.category, item.brand, item.raw.title, {"mpn": item.raw.mpn})
+
+
 class ProductMatchingService:
     def __init__(self, db: Session):
         self.db = db
@@ -66,10 +82,14 @@ class ProductMatchingService:
 
         same_world = Product.is_demo.is_(is_demo)
         if gtin and (hits := self._live(Product.gtin == gtin, same_world)):
+            if self._another_line(item, hits[0], store):
+                return self._separate(item)
             return self._guard(item, hits[0], "gtin", "Совпал штрихкод", mpn, gtin)
 
         if mpn and (hits := self._live(func.lower(Product.brand) == item.brand.lower(),
                                        Product.mpn_normalized == mpn, same_world)):
+            if self._another_line(item, hits[0], store):
+                return self._separate(item)
             return self._guard(item, hits[0], "mpn", "Совпали бренд и артикул производителя", mpn, gtin)
 
         if twin := self._twin(item, store):
@@ -93,6 +113,25 @@ class ProductMatchingService:
         if gtin or mpn:
             return MatchDecision("create", method="new_product", reason="Новый товар с кодом производителя")
         return MatchDecision("review", reason="Нет штрихкода и артикула производителя: подтвердите новый товар")
+
+    @staticmethod
+    def _separate(item: NormalizedListing) -> MatchDecision:
+        item.raw.mpn = item.raw.gtin = None  # the codes already belong to its sibling
+        return MatchDecision("create", method="new_product", reason="Другая версия: магазин указал чужой код")
+
+    def _another_line(self, item: NormalizedListing, product: Product, store: Store) -> bool:
+        """The shop already sells this product, and the new line reads differently: "Eagle" and "Eagle ICE" with one
+        code, or one processor boxed and loose. So it is a sibling, whatever the code says."""
+        if not self.trusted:
+            return False
+        mine = line_key(item)
+        for title, raw in self.db.execute(select(ProductOffer.raw_title, ProductOffer.raw_data).where(
+                ProductOffer.product_id == product.id, ProductOffer.store_id == store.id,
+                ProductOffer.condition == item.condition,
+                ProductOffer.external_product_id != item.raw.external_id)):
+            if mine and line_key_of(item.category, item.brand, title, raw) != mine:
+                return True
+        return False
 
     def _twin(self, item: NormalizedListing, store: Store) -> Product | None:
         """The same thing under another name. Never a product this shop already sells as a separate line."""
