@@ -17,7 +17,7 @@ STORES = [
          integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
     dict(slug="enter", name="Enter.kg", website_url="https://enter.kg", whatsapp="996700611300", status="active",
          integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
-    dict(slug="dns", name="DNS", website_url="https://dns-shop.kg", whatsapp=None, status="active",
+    dict(slug="dns", name="DNS", website_url="https://dns-shop.kg", whatsapp="996703556606", status="active",
          integration_config={"trusted_names": True}, sync_interval_minutes=1440, fresh_hours=26, stale_hours=72),
     dict(slug="kivano", name="Kivano", website_url="https://www.kivano.kg", whatsapp="996555960077", status=PENDING,
          integration_config={}, fresh_hours=6, stale_hours=24),

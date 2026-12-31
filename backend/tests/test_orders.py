@@ -84,3 +84,15 @@ def test_order_survives_tidying(client, sold, db):
     send(client, sold)
     tidy(db)
     assert db.query(Order).one().lines[0]["name"]
+
+
+def test_every_open_shop_can_receive_an_order_and_an_update_fills_the_gap(db):
+    from app.cli import seed_stores
+    from app.models import Store
+    seed_stores(db)
+    dns = db.query(Store).filter_by(slug="dns").one()
+    assert all(s.whatsapp for s in db.query(Store).filter_by(status="active"))
+    dns.whatsapp = None  # an installation made before the number was known
+    db.commit()
+    seed_stores(db)
+    assert dns.whatsapp == "996703556606"
