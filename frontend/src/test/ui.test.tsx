@@ -1,3 +1,4 @@
+import { CaseView } from "@/components/builder/case-view";
 import { ProductImage } from "@/components/products/product-image";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -67,4 +68,14 @@ test("the home page machine is assembled part by part and then switched on", () 
   for (let i = 0; i < 12; i++) act(() => { vi.advanceTimersByTime(210); });
   expect(result.current).toMatchObject({ shown: ["gpu", "case", "cpu"], done: true });
   vi.useRealTimers();
+});
+
+test("pointing at a part in the drawing reports it, and the pointed part is marked", () => {
+  const onHot = vi.fn();
+  const { container } = render(<CaseView chosen={["case", "gpu"]} onPick={() => undefined} hot="gpu" onHot={onHot} power="on" />);
+  const part = container.querySelector('.part[data-hot="true"]')!;
+  expect(part.querySelector("title")!.textContent).toBe("Видеокарта");
+  expect(part.querySelector(".halo")!.children.length).toBeGreaterThan(0);
+  fireEvent.pointerEnter(part);
+  expect(onHot).toHaveBeenCalledWith("gpu");
 });

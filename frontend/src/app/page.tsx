@@ -50,13 +50,13 @@ export default function Home() {
               <LinkButton href="/catalog" variant="ghost">Сравнить цены</LinkButton>
             </div>
           </div>
-          <div ref={rig}><CaseView chosen={shown} power={done ? "on" : "off"} hot={hot} onPick={(c) => router.push(href(c))} className="mx-auto w-full max-w-md" /></div>
+          <div ref={rig}><CaseView chosen={shown} power={done ? "on" : "off"} hot={hot} onHot={setHot} onPick={(c) => router.push(href(c))} className="mx-auto w-full max-w-md" /></div>
         </div>
         <ul className="mt-6 grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4 lg:mt-2">
           {START.map((c) => {
             const line = lines.find((l) => l.product.category === c);
             return (
-              <li key={c} className="bg-panel" onPointerEnter={() => setHot(c)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(c)} onBlur={() => setHot(null)}><Link href={href(c)} className="flex h-full flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center hover:bg-raised">
+              <li key={c} className={hot === c ? "bg-raised shadow-[inset_0_0_0_2px_var(--color-glow)]" : "bg-panel"} onPointerEnter={() => setHot(c)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(c)} onBlur={() => setHot(null)}><Link href={href(c)} className="flex h-full flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center hover:bg-raised">
                 <PartArt category={c} className="size-11 shrink-0" />
                 <span className="min-w-0"><span className={line ? "block text-sm text-muted" : "block text-sm font-medium"}>{categoryOne[c]}</span>
                   {line ? <span className="block truncate text-sm font-medium">{line.product.name}</span> : <span className="block text-sm text-muted">Выбрать</span>}</span>

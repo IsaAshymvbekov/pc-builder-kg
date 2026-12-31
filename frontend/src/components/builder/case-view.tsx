@@ -16,21 +16,21 @@ function Fan({ x, y, r }: { x: number; y: number; r: number }) {
 }
 
 /** The build as a picture. It repeats the list beside it, so screen readers skip it. */
-export function CaseView({ chosen, bad = [], liquid, onPick, className, power, hot }: {
+export function CaseView({ chosen, bad = [], liquid, onPick, className, power, hot, onHot }: {
   chosen: string[]; bad?: string[]; liquid?: boolean; onPick: (category: string) => void; className?: string;
   /** "off" is a dark, still machine; "on" lights it and runs the fans for a while. Unset: lit and still. */
-  power?: "off" | "on"; hot?: string | null;
+  power?: "off" | "on"; hot?: string | null; onHot?: (category: string | null) => void;
 }) {
   const on = (c: string) => chosen.includes(c);
   const part = (c: string, ghost: ReactNode, solid: ReactNode) => (
-    <g key={c} className="part" data-on={on(c)} data-bad={bad.includes(c)} data-hot={hot === c} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
-      <title>{categoryOne[c]}</title><g className="ghost" strokeWidth="1.5">{ghost}</g><g className="solid">{solid}</g>
+    <g key={c} className="part" data-on={on(c)} data-bad={bad.includes(c)} data-hot={hot === c} onPointerEnter={() => onHot?.(c)} onPointerLeave={() => onHot?.(null)} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
+      <title>{categoryOne[c]}</title><g className="ghost" strokeWidth="1.5">{ghost}</g><g className="solid">{solid}</g><g className="halo">{ghost}</g>
     </g>
   );
   const label = (c: string, x: number, y: number) => !on(c) && <text x={x} y={y} textAnchor="middle" fontSize={c === "fan" ? 11 : 13} fill="#a5abc0" pointerEvents="none">{categoryOne[c]}</text>;
   const box = (x: number, y: number, w: number, h: number, r = 6) => <rect x={x} y={y} width={w} height={h} rx={r} />;
   return (
-    <svg viewBox="0 0 480 500" aria-hidden className={className} data-power={power}>
+    <svg viewBox="0 0 480 500" aria-hidden className={className} data-power={power} data-focus={!!hot}>
       {part("case", box(20, 12, 440, 462, 20), <>
         <rect x="20" y="12" width="440" height="462" rx="20" fill="#141722" stroke="#4a5270" strokeWidth="5" />
         <path d="M44 480h52M384 480h52" stroke="#4a5270" strokeWidth="10" strokeLinecap="round" /><path d="M36 372H444" stroke="#313748" strokeWidth="3" />

@@ -62,7 +62,7 @@ def credible_code(raw: str | None) -> str | None:
 def cpu_model(name: str) -> str | None:
     n = re.sub(r"\s+", " ", name.lower())
     for pattern in (r"ryzen (?:threadripper |[3579] )?(?:pro )?\d{3,4}[a-z0-9]*", r"\bi[3579][ -]?\d{3,5}[a-z]*",
-                    r"ultra [3579] (?:processor )?\d{3}[a-z]*(?: plus)?", r"athlon (?:pro |gold |silver )?\w+",
+                    r"ultra [3579][ -](?:processor )?\d{3}[a-z]*(?: plus)?", r"athlon (?:pro |gold |silver )?\w+",
                     r"(?:pentium|celeron)(?: gold| silver)? ?[a-z]?-?\d{3,4}[a-z]*",
                     r"xeon [\w -]+?\d{3,4}\w*(?: v\d)?"):
         if m := re.search(pattern, n):
