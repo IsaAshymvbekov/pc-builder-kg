@@ -59,6 +59,7 @@ DIFFERENT = [
     ("gpu", ("Palit GeForce RTX 5070 Infinity 3",), ("Palit GeForce RTX 5070 Ti Infinity 3",)),
     ("motherboard", ("MSI PRO B760M-E DDR4",), ("MSI PRO B760M-E DDR5",)), ("motherboard", ("MSI PRO B760M-A WIFI DDR4",), ("MSI PRO B760M-A WIFI mATX",)),
     ("motherboard", ("MSI PRO H610M-S DDR4 II",), ("MSI H610M-S DDR4",)), ("motherboard", ("ASUS PRIME H610M-F D4 R2.0 (mATX, LGA1700)",), ("ASUS PRIME H610M-F D4",)),
+    ("motherboard", ("Gigabyte Z890 A ELITE WIFI7 +",), ("Gigabyte Z890 A Elite WIFI7",)),
     ("ram", ("DDR5 16GB PC-44800 (5600MHz) KINGSTON FURY BEAST RGB EXPO KF556C36BBEA-16",), ("Kingston FURY Beast RGB DDR5 16 ГБ 5600 МГц",)),
     ("ram", ("Оперативная память DDR5 16GB HIKVISION HIKSEMI FUTURE 6000MHz, 288 Pin HSC516U60C2",), ("Hikvision DDR5 16GB HSC516U60C4 6000MHz",)),
     ("ram", ("Kingston FURY Beast Black DDR5 32 ГБ (2x16) 6000 МГц",), ("Kingston FURY Beast Black DDR5 32 ГБ 6000 МГц",)),
@@ -103,6 +104,10 @@ def test_siblings_stay_apart(category, a, b):
     ("ssd", "1000 ГБ M.2 NVMe накопитель ADATA XPG MARS 980 PRO [SMAR-980P-1TCI]", "XPG (ADATA)", "ADATA XPG MARS 980 PRO 1 ТБ"),
     ("hdd", "Hikvision 2TB 5400prm 128MB DS20HKVS-VX1 SATA3", None, "Hikvision DS20HKVS-VX1 2 ТБ"),
     ("cooler", "MSI MAG CORELIQUID A15 360, LGA 1700/1851/AM5/AM4, pump 3400RPM, 3*120mm FAN, TDP 350W", None, "MSI MAG CORELIQUID A15 360"),
+    ("cpu", "AMD Ryzen 9 9950X / 4.3-5.7GHz", None, "AMD Ryzen 9 9950X"), ("cpu", "Intel LGA1151v2 Core i3-8100 3.6GHz", None, "Intel Core i3-8100"),
+    ("ram", "TeamGroup Delta RGB чёрный DDR5 32 ГБ (2x16) 5600 МГц", None, "TeamGroup Delta RGB DDR5 32 ГБ (2x16) 5600 МГц, чёрный"),
+    ("psu", "Блок питания DEEPCOOL GamerStorm PQ1000G WH белый", "GamerStorm (DEEPCOOL)", "DeepCool GamerStorm PQ1000G WH, белый"),
+    ("hdd", "Toshiba 1 ТБ 3,5\"", None, "Toshiba 1 ТБ"),
     ("case", "Fractal Design Torrent RGB, белый", None, "Fractal Design Torrent RGB, белый"), ("psu", "PCCooler 650W P5-YK650-B1F, 80PLUS BRONZE, Active PFC, 135mm Fan", None, "PCCooler 650W P5-YK650-B1F"),
     ("gpu", "ASUS GeForce RTX 5080 TUF Gaming BTF OC Edition, чёрный", None, "ASUS GeForce RTX 5080 TUF Gaming BTF OC Edition, чёрный")])
 def test_readable_names(category, title, brand, name):

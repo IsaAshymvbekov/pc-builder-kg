@@ -207,3 +207,27 @@ def test_tidy_joins_what_was_stored_apart_and_respects_people(db, shop, sync):
     four.match_reason = "Есть похожие товары, точного совпадения нет"
     db.commit()
     assert tidy(db)["resolved"] == 1 and four.product.name == "AMD Ryzen 7 7700"
+
+
+def test_one_bad_line_does_not_stop_the_rest(db, shop, sync, monkeypatch):
+    from app.services.tidy import tidy
+    from tests.conftest import gpu
+    store = shop("one")
+    cpu = dict(category="cpu", brand="AMD", mpn=None, specs={"socket": "AM5"})
+    sync(store, [gpu("1", title="AMD Ryzen 5 7500F", **cpu), gpu("2", title="AMD Ryzen 7 7700", **cpu), gpu("3", title="Адаптер для SSD 2242", mpn=None)])
+    store.integration_config = {"trusted_names": True}
+    db.commit()
+    from app.services import offers
+    real = offers.OfferService.renormalize
+
+    def broken(self, offer, **kw):
+        if offer.external_product_id == "1":
+            raise TypeError("неожиданное значение")
+        return real(self, offer, **kw)
+    monkeypatch.setattr(offers.OfferService, "renormalize", broken)
+    report = tidy(db)
+    db.expire_all()
+    by = {o.external_product_id: o for o in db.scalars(select(ProductOffer))}
+    assert (report["resolved"], report["left"]) == (2, 1)
+    assert by["2"].match_status == "matched" and by["3"].match_status == "rejected"
+    assert by["1"].match_reason == "Не удалось разобрать: TypeError: неожиданное значение"

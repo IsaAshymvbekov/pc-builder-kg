@@ -110,6 +110,7 @@ def essence(category: str, brand: str, name: str, specs: dict, mpn: str | None =
         t = re.sub(r"\b\d{1,2}\s?g(?:b|d\d)?\b|pci-?e?\s*\d\.\d|\bgddr\w+|\b\d\s?x?\s?(?:fan|dp|hdmi)\b", " ", t)
         specs = {**specs, "gpu_chip": chip}
     if category == "motherboard":
+        t = re.sub(r"\+(?=\s|$)", " plus ", t)
         t = re.sub(r"\b(?:ddr|d)[345]\b|\blga\s?\d+|\bam[45]\b|m-?atx|e-?atx|mini-?itx", " ", t)
     if category == "ram":
         t = re.sub(r"\bddr\d\w?\b|\bpc\d?-?\s?\d{4,5}\b|\bcl\s?\d+(?:-\d+)*|\b\d\s?[xх×*]\s?\d+\s?(?:gb|гб)?|\b288\b|"
@@ -185,7 +186,23 @@ def same(a: Essence | None, b: Essence | None) -> bool:
 _LEAD = re.compile(r"^(?:(?:cpu|mb|vga card|case|power supply|power unit|ssd|hdd|корпус|компьютерный корпус|"
                    r"блок питания|процессор|материнская плата|видеокарта|кулер(?: для процессора|"
                    r" для корпуса)?|оперативная память|"
-                   r"твердотельный накопитель|накопитель|ж[её]сткий диск|для пк|lga\s?\d+|am[45])\s+)+", re.I)
+                   r"твердотельный накопитель|накопитель|ж[её]сткий диск|для пк|lga\s?\d+(?:v2)?|am[45]|"
+                   r"cooler for (?:psu|case)(?:/case)?|для корпуса)\s+)+", re.I)
+
+
+_RU_COLOUR = {"ч[её]рн": "чёрный", "бел": "белый", "сер": "серый", "красн": "красный",
+              "син": "синий", "розов": "розовый",
+              "бежев": "бежевый", "зел[её]н": "зелёный", "оранжев": "оранжевый", "серебрист": "серебристый"}
+_RU_COLOUR_WORD = re.compile(rf",?\s+({'|'.join(_RU_COLOUR)})(?:ый|ий|ой|ая|яя|ое)(?![\w])", re.I)
+
+
+def _colour_last(name: str) -> str:
+    """'Delta RGB чёрный DDR5 32 ГБ' -> 'Delta RGB DDR5 32 ГБ, чёрный'."""
+    found = _RU_COLOUR_WORD.findall(name)
+    if len(found) != 1:
+        return name
+    colour = next(v for k, v in _RU_COLOUR.items() if re.fullmatch(k, found[0], re.I))
+    return f"{_RU_COLOUR_WORD.sub('', name).strip(' ,')}, {colour}"
 
 
 def _size(gb) -> str:
@@ -195,6 +212,8 @@ def _size(gb) -> str:
 def display_model(category: str | None, model: str, specs: dict) -> str:
     """Drop the characteristics some shops glue to the name. A tidy name comes back unchanged."""
     out = _LEAD.sub("", re.sub(r"\s+", " ", model)).strip()
+    if category == "cpu":
+        out = re.sub(r"\s*/?\s*\d[.,]\d+(?:\s?[-–]\s?\d[.,]\d+)?\s?GHz.*$", "", out, flags=re.I)
     tail = re.search(r"\s*[,(](?=[^)]*\d).*", out)
     if category not in ("ram", "ssd", "hdd", "peripheral", "monitor", None) and tail and tail.start() >= 4:
         colour = re.search(r",\s*((?:ч[её]рн|бел|сер|красн|син|розов|бежев|зел[её]н|оранж)\w+)\s*$", out)
@@ -207,10 +226,11 @@ def display_model(category: str | None, model: str, specs: dict) -> str:
     if category in ("ram", "ssd", "hdd") and specs.get("capacity_gb") and re.search(
             r"PC\d?-?\d{4,5}|\d(?:GB|TB)\b|rpm|Read|накопитель|Cache|\d{4} (?:ГБ|GB)|UDIMM|,", out, re.I):
         words = re.sub(r"\([^)]*\)?|\[[^\]]*\]?", " ", out)
-        words = re.split(r"\bRead\b|\bчтение\b", words)[0].replace(",", " ")
+        words = re.split(r"\bRead\b|\bчтение\b", words)[0]
+        words = re.sub(r"\b[23][.,]5(?:\"+|\b)", " ", words).replace(",", " ")
         words = re.sub(r"\bPC\d?-?\s?\d{4,5}\b|\b\d+(?:[.,]\d+)?\s?(?:GB|TB|ГБ|ТБ|MB|MHz|МГц|rpm|prm|Pin)\b|"
                        r"\b(?:UDIMM|DIMM|накопитель|NVMe|SATA\w*|PCI-?E|SSD|HDD|Cache|BULK)\b|\bM\.?2\b|\b22\d\d\b|\bGen\s?\d(?:x\d)?|"
-                       r"\b2[.,]5\"*|\bDDR\d\b|/", " ", words, flags=re.I)
+                       r"\b[23][.,]5(?:\"+|\b)|\bDDR\d\b|/", " ", words, flags=re.I)
         words = re.sub(r"\s+", " ", words).strip(" -,")
         size = _size(specs["capacity_gb"])
         if category == "ram" and specs.get("memory_type"):
@@ -221,4 +241,5 @@ def display_model(category: str | None, model: str, specs: dict) -> str:
             out = f"{words} {specs['memory_type']} {size}{kit}{speed}".strip()
         else:
             out = f"{words} {size}".strip()
-    return out.strip(" ,-") or model
+    out = out.strip(" ,-")
+    return _colour_last(out) if out else model

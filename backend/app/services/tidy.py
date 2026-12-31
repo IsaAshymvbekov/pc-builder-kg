@@ -6,15 +6,15 @@ decided by hand is left alone.
 import logging
 from collections import defaultdict
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.catalog import identity as idn
 from app.catalog.registry import SPEC_INDEX, normalize_value
 from app.catalog.sameness import credible_code, display_model, same
+from app.catalog.title_facts import not_a_part
 from app.core.errors import AppError
-from app.integrations.base import IntegrationError
 from app.models import Product, ProductOffer, Store
 from app.services.audit import audit
 from app.services.matching import essence_of
@@ -22,7 +22,7 @@ from app.services.offers import OfferService
 from app.services.products import ProductService
 
 log = logging.getLogger(__name__)
-UNLINKED = "Отвязано вручную"
+UNLINKED, FAILED = "Отвязано вручную", "Не удалось разобрать"
 _REPAIR = ("chipset", "socket")
 
 
@@ -103,21 +103,29 @@ def tidy(db: Session) -> dict[str, int]:
     db.commit()
 
     queue = list(db.scalars(select(ProductOffer).join(Store).where(
-        ProductOffer.match_status == "needs_review", ProductOffer.is_active, Store.is_demo.is_(False))
+        ProductOffer.match_status == "needs_review", Store.is_demo.is_(False))
         .order_by(ProductOffer.created_at, ProductOffer.id)))
-    for offer in queue:
+    for n, offer in enumerate(queue, 1):
+        if n % 50 == 0:
+            db.commit()  # one bad line must not undo the work on the rest
         if (offer.match_reason or "").startswith(UNLINKED):
             done["left"] += 1
             continue
-        store = db.get(Store, offer.store_id)
+        offer_id, store = offer.id, db.get(Store, offer.store_id)
         try:
             with db.begin_nested():
+                if not_a_part(offer.raw_title):
+                    offers.reject(offer.id)
+                    done["resolved"] += 1
+                    continue
                 item = offers.renormalize(offer)
                 action = offers.apply_decision(offer, item, offers.matching.decide(item, store=store), store)
             done["left" if action == "review" else "resolved"] += 1
-        except (SQLAlchemyError, AppError, IntegrationError) as e:
-            log.warning("offer left in the queue: %s: %s", offer.id, e)
+        except Exception as e:  # noqa: BLE001  whatever it is, the next offer must get its turn
+            log.exception("offer left in the queue: %s", offer_id)
             done["left"] += 1
+            why = f"{FAILED}: {type(e).__name__}: {str(e).partition(chr(10))[0][:300]}"
+            db.execute(update(ProductOffer).where(ProductOffer.id == offer_id).values(match_reason=why))
     db.commit()
     log.info("tidy: %s", done)
     return done
