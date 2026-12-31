@@ -43,7 +43,7 @@ bash start.sh
 | `docker compose stop` | Остановить. Данные сохранятся |
 | `docker compose logs -f worker` | Смотреть сбор цен вживую, выйти: Ctrl+C |
 | `docker compose exec api python -m app.cli clear-demo` | Убрать вымышленные товары |
-| `docker compose exec db pg_dump -U pcb pcb > backup.sql` | Сохранить копию базы |
+| `bash backup.sh` | Сохранить копию базы в папку `backups` |
 
 Цены начнут собираться через 5 минут после запуска. Первый полный обход занимает несколько часов.
 
@@ -74,7 +74,7 @@ docker run --rm cloudflare/cloudflared:latest tunnel --url http://host.docker.in
 
 Главное решение: **товар и предложение магазина хранятся отдельно**. Одна видеокарта есть в каталоге один раз, а цен у неё столько, сколько магазинов.
 
-Подробнее: [архитектура](docs/architecture.md), [база данных](docs/database.md), [совместимость](docs/compatibility.md), [как подключить магазин](docs/integrations.md), [API](docs/api.md), [дизайн](docs/design.md), [план и ограничения](docs/checklist.md).
+Подробнее: [архитектура](docs/architecture.md), [база данных](docs/database.md), [совместимость](docs/compatibility.md), [как подключить магазин](docs/integrations.md), [API](docs/api.md), [дизайн](docs/design.md), [сайт на сервере](docs/server.md), [план и ограничения](docs/checklist.md).
 
 <details>
 <summary>Разработка без Docker</summary>

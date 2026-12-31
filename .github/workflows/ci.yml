@@ -40,5 +40,19 @@ jobs:
         run: |
           docker compose exec -T api python -c "from app.tasks.celery_app import sync_store; sync_store.apply_async(args=['00000000-0000-0000-0000-000000000000'], retry=False)"
           for i in $(seq 20); do docker compose logs worker | grep -q "app.tasks.sync_store.*succeeded" && exit 0; sleep 2; done; exit 1
+      - name: The data moves to a server and the site opens there over https
+        run: |
+          docker compose exec -T api python -m app.cli seed-demo
+          docker compose exec -T api python -c "from app.db.session import get_sessionmaker as m; from app.models import User; db = m()(); db.add(User(email='ci@example.com', password_hash='x', role='admin')); db.commit()"
+          before=$(curl -fsS "http://localhost:3000/api/v1/products?page_size=1" | jq .total)
+          bash backup.sh && cp backups/*.sql.gz data.sql.gz
+          docker compose down -v
+          sudo SITE_DOMAIN=localhost bash server.sh
+          sleep 3
+          after=$(curl -kfsS "https://localhost/api/v1/products?page_size=1" | jq .total)
+          echo "products before=$before after=$after" && test "$before" -gt 0 && test "$before" = "$after"
+          curl -kfsS https://localhost/ | grep -q "PC Builder KG"
+          curl -sS -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 308
+          sudo bash /opt/pc-builder-kg/start.sh && sudo test -n "$(sudo ls /opt/pc-builder-kg/backups)"
       - if: failure()
-        run: docker compose logs --tail 100
+        run: docker compose logs --tail 100; cd /opt/pc-builder-kg 2>/dev/null && sudo docker compose logs --tail 60

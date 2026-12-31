@@ -1,0 +1,11 @@
+# Добавляется к docker-compose.yml на сервере. Включает server.sh через COMPOSE_FILE в .env.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment: { SITE_DOMAIN: "${SITE_DOMAIN:?set SITE_DOMAIN in .env}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [api, web]
+
+volumes: { caddy: {} }

@@ -18,16 +18,9 @@ if [ ! -f .env ]; then
   echo "Создан файл .env со случайными паролями."
 fi
 
-# Копия базы перед каждым обновлением: папка backups, хранятся пять последних.
+# Копия базы перед каждым обновлением: папка backups.
 if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
-  mkdir -p backups && chmod 700 backups
-  file="backups/$(date +%Y-%m-%d_%H-%M-%S).sql.gz"
-  if (umask 077; docker compose exec -T db pg_dump -U pcb pcb | gzip > "$file"); then
-    echo "Копия базы: $file"
-    ls -1t backups/*.sql.gz | tail -n +6 | while read -r old; do rm -f "$old"; done
-  else
-    rm -f "$file"; echo "Не удалось сохранить копию базы. Обновление остановлено."; exit 1
-  fi
+  bash backup.sh || { echo "Обновление остановлено."; exit 1; }
 fi
 
 echo "Собираем и запускаем. Первый раз это несколько минут."
@@ -42,7 +35,9 @@ if [ "${1:-}" = "demo" ]; then docker compose exec -T api python -m app.cli seed
 
 echo
 docker compose logs --no-log-prefix migrate 2>/dev/null | grep "Порядок в каталоге" | tail -1 || true
-echo "Сайт:    http://localhost:3000"
-echo "Админка: http://localhost:3000/admin"
+domain="$(sed -n 's/^SITE_DOMAIN=//p' .env)"
+site="${domain:+https://$domain}"; site="${site:-http://localhost:3000}"
+echo "Сайт:    $site"
+echo "Кабинет: $site/admin"
 echo "Первые цены появятся через 5-10 минут, полный сбор займёт несколько часов."
-echo "Не выключайте компьютер и Docker, пока он идёт. Остановить: docker compose stop"
+[ -n "$domain" ] || echo "Не выключайте компьютер и Docker, пока он идёт. Остановить: docker compose stop"

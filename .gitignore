@@ -15,3 +15,5 @@ celerybeat-schedule*
 .DS_Store
 backups/
 *.rdb
+data.sql.gz
+backups/
