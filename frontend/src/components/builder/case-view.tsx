@@ -23,14 +23,14 @@ export function CaseView({ chosen, bad = [], liquid, onPick, className, power, h
 }) {
   const on = (c: string) => chosen.includes(c);
   const part = (c: string, ghost: ReactNode, solid: ReactNode) => (
-    <g key={c} className="part" data-on={on(c)} data-bad={bad.includes(c)} data-hot={hot === c} onPointerEnter={() => onHot?.(c)} onPointerLeave={() => onHot?.(null)} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
+    <g key={c} className="part" data-cat={c} data-on={on(c)} data-bad={bad.includes(c)} data-hot={hot === c} onPointerEnter={() => onHot?.(c)} onPointerLeave={() => onHot?.(null)} onClick={(e: MouseEvent) => { e.stopPropagation(); onPick(c); }}>
       <title>{categoryOne[c]}</title><g className="ghost" strokeWidth="1.5">{ghost}</g><g className="solid">{solid}</g><g className="halo">{ghost}</g>
     </g>
   );
   const label = (c: string, x: number, y: number) => !on(c) && <text x={x} y={y} textAnchor="middle" fontSize={c === "fan" ? 11 : 13} fill="#a5abc0" pointerEvents="none">{categoryOne[c]}</text>;
   const box = (x: number, y: number, w: number, h: number, r = 6) => <rect x={x} y={y} width={w} height={h} rx={r} />;
   return (
-    <svg viewBox="0 0 480 500" aria-hidden className={className} data-power={power} data-focus={!!hot}>
+    <svg viewBox="0 0 480 500" aria-hidden className={className} data-power={power} data-focus={hot ?? undefined}>
       {part("case", box(20, 12, 440, 462, 20), <>
         <rect x="20" y="12" width="440" height="462" rx="20" fill="#141722" stroke="#4a5270" strokeWidth="5" />
         <path d="M44 480h52M384 480h52" stroke="#4a5270" strokeWidth="10" strokeLinecap="round" /><path d="M36 372H444" stroke="#313748" strokeWidth="3" />
@@ -54,6 +54,9 @@ export function CaseView({ chosen, bad = [], liquid, onPick, className, power, h
       {part("cooler", <circle cx="142" cy="120" r="54" />, liquid
         ? <><circle cx="142" cy="120" r="40" fill={DARK} stroke={EDGE} strokeWidth="4" /><circle cx="142" cy="120" r="24" fill="#2b2568" /><path d="M176 98C206 60 300 70 352 60M180 112C220 86 300 92 352 84" stroke="#4a5270" strokeWidth="9" fill="none" strokeLinecap="round" /></>
         : <><rect x="84" y="62" width="116" height="116" rx="8" fill="#2a2f42" stroke="#59628a" /><Fan x={142} y={120} r={52} /></>)}
+      {/* The cooler hides the processor, so its middle belongs to the processor: point there and the cooler steps aside. */}
+      {on("cooler") && on("cpu") && <circle cx="142" cy="120" r="26" fill="transparent" className="cpu-spot" onPointerEnter={() => onHot?.("cpu")} onPointerLeave={() => onHot?.(null)}
+        onClick={(e) => { e.stopPropagation(); onPick("cpu"); }}><title>{categoryOne.cpu}</title></circle>}
       {part("gpu", box(60, 234, 296, 64, 8), <>
         <rect x="60" y="234" width="296" height="64" rx="8" fill="#2d3249" stroke={EDGE} strokeWidth="1.5" /><path d="M60 242H340" stroke={EDGE} strokeWidth="3" />
         <rect x="50" y="228" width="8" height="80" rx="2" fill="#c9cede" /><Fan x={108} y={269} r={24} /><Fan x={184} y={269} r={24} /><Fan x={260} y={269} r={24} /><rect x="308" y="254" width="32" height="30" rx="4" fill={DARK} />

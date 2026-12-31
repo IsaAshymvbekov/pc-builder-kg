@@ -54,7 +54,9 @@
   /* The part being pointed at, here or in the list. Plain fill and stroke: Safari ignores filters inside a drawing. */
   .halo { fill: transparent; stroke: transparent; stroke-width: 4; pointer-events: none; transition: fill .15s, stroke .15s; }
   .part:hover .halo, .part[data-hot="true"] .halo { fill: #8f80ff38; stroke: #c9c2ff; }
-  [data-focus="true"] .part:not([data-hot="true"]) .solid { opacity: .4; transition-duration: .15s; }
+  [data-focus] .part:not([data-hot="true"]) .solid { opacity: .4; transition-duration: .15s; }
+  .cpu-spot { cursor: pointer; }
+  [data-focus="cpu"] .part[data-cat="cooler"] .solid { opacity: .06; }
   .blades { transform-box: fill-box; transform-origin: center; }
   [data-power="on"] .blades { animation: spin-down 9s cubic-bezier(.12, .55, .35, 1); }
   [data-power="on"]:hover .blades { animation: spin 1s linear infinite; }

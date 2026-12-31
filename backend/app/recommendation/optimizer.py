@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from app.catalog.sameness import NO_BRAND
-from app.compatibility.engine import Component, Context, Report, estimate_power
+from app.compatibility.engine import Component, Context, Report, estimate_power, fans_needed
 from app.compatibility.platforms import platform_status, series_of
 from app.recommendation.performance import cpu_index, gpu_index, gpu_power
 
@@ -117,6 +117,10 @@ class Optimizer:
         for name in ("rams", "ssds", "psus", "cases", "coolers", "boards"):
             named = [o for o in getattr(self, name) if not o.part.name.startswith(NO_BRAND)]
             setattr(self, name, named or getattr(self, name))
+        self.fans = [o for o in pool.get("fan", ()) if o.get("size_mm") == 120 and not o.part.name.startswith(NO_BRAND)
+                     and re.match(r"[34]\s?-?pin", o.get("connector") or "")
+                     and not re.search("реверс|комплект", o.part.name, re.I)
+                     and (o.get("pack_count") or 1) == 1]
         self._cache: dict = {}
 
     @staticmethod
@@ -284,6 +288,14 @@ class Optimizer:
         items = {"cpu": (cpu, 1), "motherboard": (board, 1), "ram": ram, "gpu": (gpu, 1), "ssd": (ssd, 1),
                  "psu": (psu, 1), "case": (case, 1), "cooler": (cooler, 1)}
         items = {k: v for k, v in items.items() if v[0]}
+        given = case.get("fans_included")
+        if given is not None and self.fans:  # an unknown number is left to the person, with a hint
+            lack = self._memo("airflow", cpu.part.id, gpu and gpu.part.id, make=lambda: fans_needed(
+                Context([o.part for o, _ in items.values()]))) - given
+            places = case.get("fan_slots_120")
+            lack = int(lack if places is None else min(lack, places))
+            if lack > 0:
+                items["fan"] = (_cheapest(self.fans), lack)
         roomy = roomy and self._solid(board)
         power = rate(self.wish, cpu, gpu) * (1.05 if roomy else 0.75 if self.serious(cpu, gpu) else 1)
         return Plan(items, sum((o.price * n for o, n in items.values()), Decimal(0)), power, roomy=roomy)

@@ -377,7 +377,7 @@ def estimate_power(ctx: Context) -> dict | None:
     parts = {"cpu": cpu_w, "gpu": gpu_w, "motherboard": 50, "ram": modules * 5,
              "storage": 8 * sum(d.quantity for d in ctx.all("ssd")) + 10 * sum(
                  d.quantity for d in ctx.all("hdd")),
-             "fans": 3 * (3 + sum(f.quantity for f in ctx.all("fan")))}
+             "fans": 3 * (3 + fan_count(ctx))}
     load = sum(parts.values())
     # 25% headroom for ageing and quiet running; GPU spikes of about 1.5x must also fit.
     need = max(load * 1.25, load + gpu_w * 0.5)
@@ -531,6 +531,48 @@ def storage(ctx):
                           "Посмотрите таблицу портов в руководстве к плате.")
 
 
+FAN_WORDS = {1: "один вентилятор", 2: "два вентилятора", 3: "три вентилятора"}
+
+
+def fan_count(ctx: Context) -> int:
+    """Fans come in sets too. A set of unstated size holds at least two."""
+    return sum(f.quantity * int(f.get("pack_count") or (2 if "комплект" in f.name.lower() else 1))
+               for f in ctx.all("fan"))
+
+
+def fans_needed(ctx: Context) -> int:
+    """A rule of thumb for airflow: one to push the air out, two for a gaming card, three for a hot machine."""
+    power = estimate_power(ctx)
+    if not power:
+        return 2 if ctx.one("gpu") else 1
+    return 1 if power["load_w"] < 200 else 2 if power["load_w"] < 400 else 3
+
+
+@rule
+def case_airflow(ctx):
+    case = ctx.one("case")
+    if not case or not ctx.one("cpu"):
+        return
+    fans, rid, title = ctx.all("fan"), "case_airflow", "Продувка корпуса"
+    added, given, need = fan_count(ctx), case.get("fans_included"), fans_needed(ctx)
+    ids, places = [case.id, *(f.id for f in fans)], case.get("fan_slots_120")
+    if places is not None and fans and all(f.get("size_mm") == 120 for f in fans) and added > places:
+        yield Finding(rid, WARNING, "major", title,
+                      f"Вентиляторов 120 мм: {added}, а мест под них в корпусе {places:g}.", ids, "Уберите лишние.")
+    elif added + (given or 0) >= need:
+        yield Finding(rid, COMPATIBLE, "info", title, f"Вентиляторов хватает: {added + (given or 0):g}.", ids)
+    elif given is None:
+        # A guess about the box contents must not spoil the verdict, but the person should look.
+        yield Finding(rid, UNKNOWN, "info", title, "Магазин не указал, есть ли в корпусе вентиляторы.", ids,
+                      f"Этой сборке нужно хотя бы {FAN_WORDS[need]}. Посмотрите на фото корпуса и добавьте, "
+                      f"если их нет.")
+    else:
+        lack = need - added - given
+        has = f"В корпусе вентиляторов: {given:g}" if given else "В корпусе нет вентиляторов"
+        yield Finding(rid, WARNING, "major", title, f"{has}, этой сборке нужно хотя бы {FAN_WORDS[need]}.", ids,
+                      f"Добавьте {FAN_WORDS.get(lack, lack)} 120 мм.")
+
+
 # --- Entry point ---------------------------------------------------------------------------------
 
 def evaluate(ctx: Context) -> Report:
@@ -542,5 +584,6 @@ def evaluate(ctx: Context) -> Report:
         missing.append("ssd")
     # Nothing checked is not the same as everything fine.
     status = max(decisive, key=RANK.get) if decisive else UNKNOWN
-    findings.sort(key=lambda f: (-RANK[f.status], f.severity == "info"))
+    # Advice comes after everything that shapes the verdict and before what is fine.
+    findings.sort(key=lambda f: -(min(RANK[f.status], 0.5) if f.severity == "info" else RANK[f.status]))
     return Report(status, findings, missing, estimate_power(ctx))

@@ -69,13 +69,16 @@ def _review_lines(db: Session, offers: OfferService) -> tuple[int, dict]:
     for product_id, group in lines.items():
         p, seen = cards[product_id], {}
         card = essence_of(p)
-        items = []
+        items, card_keys = [], {s.key for s in p.specs}
         for o in group:
             try:
                 item = offers.renormalize(o)
             except Exception:  # noqa: BLE001  an unreadable line stays where it is
                 log.exception("line not re-read: %s", o.id)
                 continue
+            if any(k not in card_keys for k in item.specs):  # facts we have learned to read since
+                offers._fill_gaps(p, item.specs, db.get(Store, o.store_id))
+                card_keys = {s.key for s in p.specs}
             items.append((o, item, essence(p.category, p.brand, o.raw_title, item.specs, item.raw.mpn)))
         # The line that reads like the card itself goes first, so it is the sibling that leaves.
         items.sort(key=lambda x: not (card and x[2] and x[2].words == card.words))

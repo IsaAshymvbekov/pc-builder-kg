@@ -81,6 +81,18 @@ def _connectors(text: str | None, shape: str) -> str | None:
     return str(sum(found)) if found else None
 
 
+def _fans(f: dict[str, str]) -> dict[str, str | None]:
+    """'3 x 120 мм, 1 x 140 мм' in the box is 4 fans. Places list alternatives per side: '3 x 120 мм, 2 x 140 мм'."""
+    count = lambda text: [(int(n), int(mm)) for n, mm in re.findall(r"(\d+)\s*[xх×]\s*(\d{2,3})", text)]  # noqa: E731
+    box, given = f.get("Вентиляторы в комплекте", ""), None
+    if box:
+        found = count(box)
+        given = "0" if box.lower().startswith("нет") else str(sum(n for n, _ in found)) if found else None
+    sides = [f[k] for k in f if re.fullmatch(r"Поддержка \w+ вентиляторов", k)]
+    places = sum(max((n for n, mm in count(s) if mm == 120), default=0) for s in sides)
+    return {"fans_included": given, "fan_slots_120": str(places) if sides else None}
+
+
 def to_specs(category: str, f: dict[str, str]) -> dict[str, str | None]:
     """Only what the page states; what is missing later shows as "no data"."""
     if category == "cpu":
@@ -148,7 +160,7 @@ def to_specs(category: str, f: dict[str, str]) -> dict[str, str | None]:
         return {"motherboard_form_factors": _boards(f.get("Форм-фактор совместимых плат")),
                 "psu_form_factors": _boards(f.get("Форм-фактор совместимых блоков питания")),
                 "max_gpu_length_mm": _num(f.get("Максимальная длина устанавливаемой видеокарты")),
-                "max_cooler_height_mm": _num(f.get("Максимальная высота процессорного кулера"))}
+                "max_cooler_height_mm": _num(f.get("Максимальная высота процессорного кулера")), **_fans(f)}
     if category == "cooler":
         found = re.findall(r"AM\d\+?|(?<=LGA )\d{4}|(?<=LGA)\d{4}", f.get("Сокет", ""))
         out = {"supported_sockets": ",".join(dict.fromkeys(found)) or None,
@@ -158,7 +170,9 @@ def to_specs(category: str, f: dict[str, str]) -> dict[str, str | None]:
             size = int(m[1]) * _SECTIONS.get(m[2].lower(), 0) if m else 0
             return {**out, "cooler_type": "жидкостный", "radiator_size": str(size) if size else None}
         return {**out, "cooler_type": "воздушный", "height_mm": _num(f.get("Высота"))}
-    return {"size_mm": _num(f.get("Размер вентилятора")), "connector": f.get("Тип разъема питания вентилятора")}
+    packed = next((v for k, v in f.items() if re.search(r"вентилятор\w* в (комплекте|упаковке)", k, re.I)), None)
+    return {"size_mm": _num(f.get("Размер вентилятора")), "pack_count": _num(packed),
+            "connector": f.get("Тип разъема питания вентилятора")}
 
 
 def parse_product(html: str, product_id: str, path: str, category: str) -> RawListing:

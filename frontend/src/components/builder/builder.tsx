@@ -22,7 +22,7 @@ import { Order } from "./order";
 import { Checkout, Totals } from "./summary";
 
 const SLOTS = ["cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan"];
-const OPTIONAL: Record<string, string> = { gpu: "Не нужна, если графика есть в процессоре", hdd: "По желанию", cooler: "Не нужен, если есть в комплекте", fan: "По желанию" };
+const OPTIONAL: Record<string, string> = { gpu: "Не нужна, если графика есть в процессоре", hdd: "Не нужен, если хватает SSD. Берут для фото, видео и архивов", cooler: "Не нужен, если есть в комплекте", fan: "Сначала выберите корпус: часто они уже стоят в нём" };
 const RANK: Status[] = ["compatible", "warning", "unknown", "incompatible"];
 
 function Offers({ line }: { line: BuildLine }) {
@@ -112,6 +112,8 @@ export function Builder() {
   for (const f of e?.compatibility.findings ?? []) if (f.severity !== "info") for (const id of f.affected)
     if (RANK.indexOf(f.status) > RANK.indexOf(worst[id] ?? "compatible")) worst[id] = f.status;
   const status = e?.compatibility.findings.length ? e.compatibility.status : null;
+  const air = e?.compatibility.findings.find((f) => f.rule === "case_airflow");
+  const hint = (c: string) => c === "fan" && air ? [air.explanation, air.suggestion].filter(Boolean).join(" ") : OPTIONAL[c];
   const current = mine.find((m) => m.id === editing);
   const pick = (c: string) => {
     if (lines.some((l) => l.product.category === c)) document.getElementById(`slot-${c}`)?.scrollIntoView({ block: "center" });
@@ -137,7 +139,7 @@ export function Builder() {
               <div key={c} id={`slot-${c}`} className="py-1">
                 <div className="flex min-h-14 items-center gap-3">
                   <span className={mineLines.length ? "text-link" : "text-muted"}><CategoryIcon category={c} size={20} /></span>
-                  <div className="flex-1"><h2 className="font-medium">{categoryOne[c]}</h2>{!mineLines.length && OPTIONAL[c] && <p className="text-sm text-muted">{OPTIONAL[c]}</p>}</div>
+                  <div className="flex-1"><h2 className="font-medium">{categoryOne[c]}</h2>{(!mineLines.length || (c === "fan" && air?.status === "warning")) && hint(c) && <p className={cx("text-sm", c === "fan" && air?.status === "warning" ? "text-warn" : "text-muted")}>{hint(c)}</p>}</div>
                   {!full && <LinkButton href={pickHref(c, lines)} aria-label={`${mineLines.length ? "Добавить ещё" : "Выбрать"}: ${categoryOne[c]}`}>{mineLines.length ? "Ещё" : "Выбрать"}</LinkButton>}
                 </div>
                 {mineLines.map((l) => <Line key={l.product.id} line={l} all={lines} worst={worst[l.product.id]} />)}

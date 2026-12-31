@@ -148,3 +148,25 @@ def test_table_matches_the_makers_pages(cpu, chipset, status):
     from app.compatibility.platforms import _CHIPSET_SOCKET, platform_status, series_of
     # The stored series is the old, coarse one on purpose: products already in the database must be judged right.
     assert platform_status(_CHIPSET_SOCKET[chipset], chipset, series_of(cpu, {"series": "Ryzen 3000"})) == status
+
+
+@pytest.mark.parametrize("given,places,fans,gpu_w,status,severity", [
+    (0, 6, 0, 115, "warning", "major"), (None, None, 0, 115, "unknown", "info"), (3, None, 0, 115, "compatible", "info"),
+    (0, 6, 2, 115, "compatible", "info"), (None, None, 2, 115, "compatible", "info"), (1, 6, 0, 0, "compatible", "info"),
+    (0, 1, 2, 115, "warning", "major"), (2, 6, 0, 360, "warning", "major")])
+def test_case_airflow(given, places, fans, gpu_w, status, severity):
+    from app.compatibility.engine import Component, Context, evaluate
+    spec = {k: v for k, v in (("fans_included", given), ("fan_slots_120", places)) if v is not None}
+    items = [Component("c", "cpu", "CPU", {"max_power": 90, "socket": "AM5"}), Component("k", "case", "Case", spec)]
+    if gpu_w:
+        items.append(Component("g", "gpu", "GPU", {"board_power": gpu_w}))
+    if fans:
+        items.append(Component("f", "fan", "Fan", {"size_mm": 120}, fans))
+    found = next(f for f in evaluate(Context(items)).findings if f.rule == "case_airflow")
+    assert (found.status, found.severity) == (status, severity)
+
+
+def test_a_set_of_fans_counts_every_fan():
+    from app.compatibility.engine import Component, Context, fan_count
+    fan = lambda name, n=1, **s: Component(name, "fan", name, s, n)  # noqa: E731
+    assert fan_count(Context([fan("DeepCool Комплект вентиляторов FD12", pack_count=3), fan("Комплект без числа"), fan("XFAN 120", 2)])) == 7

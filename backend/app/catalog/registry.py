@@ -110,6 +110,8 @@ SPECS: dict[str, tuple[Spec, ...]] = {
         _s("max_gpu_thickness_mm", "num", "Макс. толщина видеокарты", "мм", c=True),
         _s("max_cooler_height_mm", "num", "Макс. высота кулера", "мм", f=True, c=True),
         _s("supported_radiators", "list", "Радиаторы СЖО", c=True),
+        _s("fans_included", "num", "Вентиляторов в комплекте", "шт.", f=True),
+        _s("fan_slots_120", "num", "Мест под 120 мм", "шт."),
     ),
     "cooler": (
         _s("cooler_type", "text", "Тип", f=True, c=True),
@@ -118,7 +120,8 @@ SPECS: dict[str, tuple[Spec, ...]] = {
         _s("radiator_size", "text", "Радиатор", f=True, c=True),
         _s("tdp_rating", "num", "Рассеиваемая мощность", "Вт", c=True),
     ),
-    "fan": (_s("size_mm", "num", "Размер", "мм", f=True), _s("connector", "text", "Разъём", f=True)),
+    "fan": (_s("size_mm", "num", "Размер", "мм", f=True), _s("connector", "text", "Разъём", f=True),
+            _s("pack_count", "num", "Штук в наборе", "шт.")),
     "monitor": (_s("diagonal", "num", "Диагональ", "″", f=True), _s("resolution", "text", "Разрешение", f=True),
                 _s("refresh_rate", "num", "Частота", "Гц", f=True), _s("panel", "text", "Матрица", f=True)),
     "peripheral": (_s("type", "text", "Тип", f=True),),

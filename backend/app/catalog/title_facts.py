@@ -151,6 +151,9 @@ def facts_from_title(category: str | None, title: str) -> dict[str, str]:
         put("tdp_rating", r"TDP\s?(?:\d{2,3}-)?(\d{2,3})\s?W")
         if s := sockets(t):
             out["supported_sockets"] = s
+    elif category == "case" and re.search(r"без вентилятор", t, re.I):
+        out["fans_included"] = "0"
     elif category == "fan":
         put("size_mm", r"\b(80|92|120|140|200)\s?(?:mm|мм)")
+        put("pack_count", r"\b([2-9])\s?(?:in|в)\s?1\b")
     return out

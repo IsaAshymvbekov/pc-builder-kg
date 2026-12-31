@@ -256,3 +256,21 @@ def test_used_parts_only_when_asked(market, shop, sync):
     # The catalogue price stays the price of a new one.
     item = next(p for p in market.get("/api/v1/products?category=gpu").json()["items"] if "5070" in p["name"])
     assert item["best_offer"]["condition"] == "new" and item["best_offer"]["price_kgs"] == "95000.00"
+
+
+def test_fans_are_added_only_when_the_case_is_known_to_lack_them(market, shop, sync):
+    for p in ask(market, 130000)["plans"]:
+        assert "fan" not in names(p)
+        assert "магазин не указал" in next(x["reason"] for x in p["parts"] if "корпус" in x["reason"])
+    rows = [RawListing(external_id="k", title="Zalman Bare Case", price="3000", category="case", brand="Zalman", availability="in_stock",
+                       specs={"motherboard_form_factors": "ATX,Micro-ATX", "max_gpu_length_mm": "350", "max_cooler_height_mm": "170", "psu_form_factors": "ATX",
+                              "fans_included": "0", "fan_slots_120": "6"}),
+            RawListing(external_id="f", title="DEXP DX120 Fan", price="250", category="fan", brand="DEXP", availability="in_stock", specs={"size_mm": "120", "connector": "3 pin"}),
+            RawListing(external_id="m", title="Ardor CL12 Molex", price="199", category="fan", brand="Ardor Gaming", availability="in_stock", specs={"size_mm": "120", "connector": "Molex"})]
+    sync(shop("beta", integration_config={"trusted_names": True}), rows)
+    clear_cache()
+    plan = ask(market, 130000)["plans"][-1]
+    assert names(plan)["case"] == "Zalman Bare Case" and "DX120" in names(plan)["fan"]
+    fan = next(x for x in plan["evaluation"]["lines"] if x["product"]["category"] == "fan")
+    assert fan["quantity"] >= 2 and float(plan["evaluation"]["total_kgs"]) <= 130000
+    assert not [f for f in plan["evaluation"]["compatibility"]["findings"] if f["rule"] == "case_airflow" and f["status"] != "compatible"]

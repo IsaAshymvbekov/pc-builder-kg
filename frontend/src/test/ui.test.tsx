@@ -70,6 +70,16 @@ test("the home page machine is assembled part by part and then switched on", () 
   vi.useRealTimers();
 });
 
+test("the processor under the cooler can be reached", () => {
+  const onHot = vi.fn(), onPick = vi.fn();
+  const { container } = render(<CaseView chosen={["cpu", "cooler"]} onPick={onPick} onHot={onHot} power="on" />);
+  const spot = container.querySelector(".cpu-spot")!;
+  fireEvent.pointerEnter(spot);
+  fireEvent.click(spot);
+  expect(onHot).toHaveBeenLastCalledWith("cpu");
+  expect(onPick).toHaveBeenCalledWith("cpu");
+});
+
 test("pointing at a part in the drawing reports it, and the pointed part is marked", () => {
   const onHot = vi.fn();
   const { container } = render(<CaseView chosen={["case", "gpu"]} onPick={() => undefined} hot="gpu" onHot={onHot} power="on" />);

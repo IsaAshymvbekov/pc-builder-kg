@@ -124,6 +124,8 @@ class SyncService:
                 offer, item, self.offers.matching.decide(item, store=store), store)
             run.products_created += action == "create"
             run.sent_to_review += action == "review"
+        elif offer.product and {k for k in item.specs} - {s.key for s in offer.product.specs}:
+            self.offers._fill_gaps(offer.product, item.specs, store)  # the page or our reading of it has improved
         for message in item.spec_errors:
             self._error(run, ListingError(f"{raw.title}: {message}", raw.url))
 
