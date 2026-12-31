@@ -30,6 +30,7 @@ class Store(IdMixin, TimestampMixin, Base):
         CheckConstraint(one_of("status", STORE_STATUSES), name="status"),
         CheckConstraint("fresh_hours > 0 AND stale_hours > fresh_hours", name="freshness"),
         CheckConstraint("sync_interval_minutes >= 15", name="interval"),
+        CheckConstraint("commission_percent BETWEEN 0 AND 30", name="commission"),
         CheckConstraint("whatsapp ~ '^[0-9]{9,15}$'", name="whatsapp"),
     )
     name: Mapped[str] = mapped_column(String(120))
@@ -38,6 +39,8 @@ class Store(IdMixin, TimestampMixin, Base):
     logo_url: Mapped[str | None] = mapped_column(Text)
     # International format, digits only. Where a finished build can be sent as an order.
     whatsapp: Mapped[str | None] = mapped_column(String(15))
+    # Agreed share of a confirmed sale. Must never influence what the site shows or in what order.
+    commission_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default=text("0"))
     status: Mapped[str] = mapped_column(String(30), default="pending_verification")
     status_note: Mapped[str | None] = mapped_column(Text)
     # Key into integrations.registry. Nothing else in the system knows which store is which.

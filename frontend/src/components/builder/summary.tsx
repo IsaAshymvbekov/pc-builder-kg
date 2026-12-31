@@ -1,5 +1,7 @@
 "use client";
 import { ShoppingCart } from "lucide-react";
+import { useState } from "react";
+import { knownCode, openWhenReady, orderCode } from "@/lib/orders";
 import { ago, kgs, plural } from "@/lib/format";
 import type { Evaluation } from "@/lib/types";
 
@@ -7,11 +9,20 @@ export const PRICE_NOTE = "Цена примерная. Окончательну
 
 /** Straight to the shop that can take the build into its cart. */
 export function Checkout({ evaluation: e }: { evaluation: Evaluation }) {
+  const [, refresh] = useState(0);
   const shop = e.store_totals.find((s) => s.cart_url), all = e.lines.length;
   if (!shop) return <a href="#order" className="flex min-h-12 items-center justify-center rounded-control bg-accent text-sm font-medium text-white hover:bg-accent-hover">Перейти к заказу</a>;
+  const request = { store_slug: shop.store_slug, computers: 1, company: false,
+    items: e.lines.filter((l) => shop.offers[l.product.id]).map((l) => ({ product_id: l.product.id, quantity: l.quantity, offer_id: shop.offers[l.product.id]! })) };
+  const code = knownCode(request);
   return (
     <div className="space-y-2">
-      <a href={shop.cart_url!} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"><ShoppingCart size={17} aria-hidden />Оформить на {shop.store_name}</a>
+      <a href={shop.cart_url!} target="_blank" rel="noopener noreferrer" onClick={(x) => {
+        if (code) return;
+        x.preventDefault();
+        void openWhenReady(orderCode(request, "cart").then(() => { refresh((v) => v + 1); return shop.cart_url!; }));
+      }} className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"><ShoppingCart size={17} aria-hidden />Оформить на {shop.store_name}</a>
+      {code && <p role="status" className="text-sm">Номер заказа <strong className="tabular-nums">{code}</strong>, назовите его менеджеру.</p>}
       <p className="text-sm text-muted">{shop.covered === all ? `Вся сборка попадёт в корзину магазина, примерно ${kgs(shop.total_kgs)}.` : `В корзину попадёт ${shop.covered} из ${all} ${plural(all, "детали", "деталей", "деталей")}, примерно ${kgs(shop.total_kgs)}. Остального у магазина нет.`} <a href="#order" className="text-link">Другие способы и заказ для компании</a></p>
     </div>
   );

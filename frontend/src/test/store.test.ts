@@ -65,6 +65,8 @@ test("the order is split by shop, readable, and safe to put in a link", () => {
   expect(firm).toContain("одинаковых компьютеров: 10");
   expect(firm).toContain("Примерно за 10: 1 500 сом");
   expect(firm).toContain("скидка для компании");
+  expect(text).not.toContain("PCBG");
+  expect(orderText(orders[1]!, { computers: 1, company: false, code: "PCBG-000124" })).toContain("Заказ PCBG-000124 с сайта");
   expect(new URL(whatsappLink("996700123456", text)).searchParams.get("text")).toBe(text);
 });
 test("buying everything in one shop pins its offers, and back", () => {

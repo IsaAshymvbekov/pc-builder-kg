@@ -18,11 +18,11 @@ export function splitByStore(lines: BuildLine[]): StoreOrder[] {
 
 const plain = (v: string | number) => kgs(v).replace(/\u00a0/g, " ");
 
-export interface OrderOptions { computers: number; company: boolean }
+export interface OrderOptions { computers: number; company: boolean; code?: string | null }
 
-export function orderText(o: StoreOrder, { computers, company }: OrderOptions = { computers: 1, company: false }) {
+export function orderText(o: StoreOrder, { computers, company, code }: OrderOptions = { computers: 1, company: false }) {
   const many = computers > 1;
-  return [`Здравствуйте! ${company ? "Компании нужны" : "Нужны"} комплектующие для ПК${many ? `, одинаковых компьютеров: ${computers}` : ""}.`, "",
+  return [`Здравствуйте! ${company ? "Компании нужны" : "Нужны"} комплектующие для ПК${many ? `, одинаковых компьютеров: ${computers}` : ""}.`, ...(code ? [`Заказ ${code} с сайта PC Builder KG`] : []), "",
     ...(many ? ["На один компьютер:"] : []),
     ...o.lines.map((l, i) => [`${i + 1}. ${l.product.name}${l.quantity > 1 ? `, ${l.quantity} шт.` : ""} (${plain(l.line_total_kgs!)})`, l.offer!.product_url].filter(Boolean).join("\n")),
     "", `Примерно${many ? " за один" : ""}: ${plain(o.total)}`, ...(many ? [`Примерно за ${computers}: ${plain(o.total * computers)}`] : []),

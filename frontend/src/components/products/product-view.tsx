@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Plus, Scale } from "lucide-react";
 import { PriceHistory } from "@/components/charts/price-history";
 import { Button, ErrorNotice, Notice, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { count } from "@/lib/count";
 import { kgs, specText } from "@/lib/format";
 import { useMeta } from "@/lib/hooks";
 import type { ProductDetail, ProductPage } from "@/lib/types";
@@ -34,6 +36,7 @@ export function ProductView({ slug }: { slug: string }) {
   const router = useRouter(), meta = useMeta().data;
   const { data: p, error, refetch } = useQuery({ queryKey: ["product", slug], queryFn: () => api<ProductDetail>(`/products/${slug}`) });
   const { items, add, compare, toggleCompare } = useBuild();
+  useEffect(() => { if (p) count("product", p.slug); }, [p?.slug]);
   if (error) return <ErrorNotice error={error} retry={() => refetch()} />;
   if (!p) return <Skeleton className="h-[32rem]" />;
   const cat = meta?.categories.find((c) => c.slug === p.category), item = items.find((i) => i.product_id === p.id);

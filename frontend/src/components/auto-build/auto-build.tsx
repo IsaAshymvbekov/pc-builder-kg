@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { PRICE_NOTE } from "@/components/builder/summary";
 import { ProductImage } from "@/components/products/product-image";
 import { Button, cx, ErrorNotice, Notice, Panel, Skeleton, STATUS_COLOR, StatusIcon } from "@/components/ui";
 import { api } from "@/lib/api";
+import { count } from "@/lib/count";
 import { kgs } from "@/lib/format";
 import type { AutoBuild as Result, AutoPlan, Store } from "@/lib/types";
 import { categoryOne, conditionLabel, verdictTitle } from "@/locales/ru";
@@ -46,6 +47,7 @@ export function AutoBuild() {
   const body = { budget_kgs: budget, purpose: params.get("purpose") ?? "gaming", resolution: params.get("resolution") ?? "1080p", cpu_brand: params.get("cpu") || null,
     gpu_brand: params.get("gpu") || null, store_slug: params.get("store") || null, upgradable: params.get("upgrade") === "1", used: params.get("used") === "1" };
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["auto", body], queryFn: () => api<Result>("/auto-build/generate", { body }), enabled: asked, placeholderData: keepPreviousData, staleTime: 120_000, retry: false });
+  useEffect(() => { if (asked) count("auto"); }, [asked]);
   const stores = useQuery({ queryKey: ["stores"], queryFn: () => api<Store[]>("/stores"), staleTime: 300_000 }).data?.filter((s) => s.status === "active") ?? [];
   const choice = (name: string, label: string, options: [string, string][]) =>
     <label className="block text-sm"><span className="mb-1.5 block text-muted">{label}</span><select name={name} defaultValue={params.get(name) ?? options[0]![0]} key={`${name}${options.length}`} className="field">{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;

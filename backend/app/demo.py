@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, update
 from app.core.config import get_settings
 from app.integrations.base import RawListing
 from app.integrations.manual.adapter import ManualAdapter
-from app.models import BuildItem, ParserRun, PriceHistory, Product, ProductOffer, Store
+from app.models import BuildItem, Order, ParserRun, PriceHistory, Product, ProductOffer, Store
 from app.services.offers import OfferService
 from app.services.sync import SyncService
 
@@ -165,6 +165,7 @@ def clear(db):
     db.execute(delete(BuildItem).where(BuildItem.product_id.in_(products)), execution_options=opts)
     db.execute(delete(ProductOffer).where(ProductOffer.store_id.in_(stores)), execution_options=opts)
     db.execute(delete(ParserRun).where(ParserRun.store_id.in_(stores)), execution_options=opts)
+    db.execute(delete(Order).where(Order.store_id.in_(stores)), execution_options=opts)
     db.execute(delete(Product).where(Product.is_demo), execution_options=opts)
     db.execute(delete(Store).where(Store.is_demo), execution_options=opts)
     db.commit()

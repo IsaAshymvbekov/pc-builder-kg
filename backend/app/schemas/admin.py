@@ -35,6 +35,7 @@ class AdminStore(BaseModel):
     name: str
     website_url: str | None
     whatsapp: str | None
+    commission_percent: Decimal
     status: str
     status_note: str | None
     integration_type: str
@@ -55,6 +56,7 @@ class StoreIn(BaseModel):
 class StorePatch(BaseModel):
     status: Literal["active", "pending_verification", "disabled"] | None = None
     whatsapp: str | None = Field(None, pattern=r"^\d{9,15}$")
+    commission_percent: Decimal | None = Field(None, ge=0, le=30, decimal_places=2)
     integration_type: str | None = None
     integration_config: dict[str, Any] | None = None
     sync_interval_minutes: int | None = Field(None, ge=15, le=10080)

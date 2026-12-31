@@ -120,7 +120,7 @@ def patch_store(store_id: uuid.UUID, data: StorePatch, db: DB, user: Admin):
     service = AdminService(db)
     store, changes = service.store(store_id), data.model_dump(exclude_none=True)
     service.patch_store(store, changes)
-    audit(db, user, "store.update", "store", store.id, **changes)
+    audit(db, user, "store.update", "store", store.id, **data.model_dump(exclude_none=True, mode="json"))
     db.commit()
     return store
 

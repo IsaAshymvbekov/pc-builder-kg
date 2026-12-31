@@ -1,10 +1,11 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Check, Copy, ExternalLink, MessageCircle, ShoppingCart } from "lucide-react";
 import { Button, cx, Panel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { kgs, plural } from "@/lib/format";
+import { itemsOf, knownCode, openWhenReady, orderCode, type Channel } from "@/lib/orders";
 import { orderText, splitByStore, whatsappLink, type OrderOptions, type StoreOrder } from "@/lib/order";
 import type { Evaluation, Store } from "@/lib/types";
 import { PRICE_NOTE } from "./summary";
@@ -13,8 +14,27 @@ const action = (main: boolean) => cx("inline-flex min-h-11 flex-1 items-center j
   main ? "bg-accent text-white hover:bg-accent-hover" : "border border-muted/40 hover:border-muted");
 
 function StoreCard({ order, store, cart, options }: { order: StoreOrder; store?: Store; cart?: string; options: OrderOptions }) {
-  const [copied, setCopied] = useState(false);
-  const text = orderText(order, options), n = options.computers;
+  const [copied, setCopied] = useState(false), [, refresh] = useState(0);
+  const request = { store_slug: order.slug, computers: options.computers, company: options.company, items: itemsOf(order.lines) };
+  const code = knownCode(request), n = options.computers;
+  const text = (number: string | null) => orderText(order, { ...options, code: number });
+  /** First press asks for a number, then opens the shop. Later presses are ordinary links. */
+  const go = (channel: Channel, url: (number: string | null) => string) => (x: MouseEvent) => {
+    if (code) return;
+    x.preventDefault();
+    void openWhenReady(orderCode(request, channel).then((number) => { refresh((v) => v + 1); return url(number); }));
+  };
+  const copy = async () => {
+    const ready = orderCode(request, "copy").then(text);
+    try {
+      // Safari lets a page copy later only what was promised during the press.
+      if (typeof ClipboardItem !== "undefined") await navigator.clipboard.write([new ClipboardItem({ "text/plain": ready.then((t) => new Blob([t], { type: "text/plain" })) })]);
+      else await navigator.clipboard.writeText(await ready);
+      setCopied(true);
+    } catch { /* the browser refused: the button keeps its old label */ }
+    await ready; // a refusal comes before the number does
+    refresh((v) => v + 1);
+  };
   const bargain = (options.company || n > 1) && !!store?.whatsapp && !store.is_demo; // a discount is agreed with a person, not in a cart
   return (
     <li className="flex flex-col rounded-panel bg-raised p-5">
@@ -24,11 +44,12 @@ function StoreCard({ order, store, cart, options }: { order: StoreOrder; store?:
           {l.offer!.product_url ? <a href={l.offer!.product_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-start gap-1.5 hover:text-link">{l.product.name}<ExternalLink size={13} className="mt-1 shrink-0 text-muted" aria-hidden /></a> : <span>{l.product.name}</span>}
           <span className="shrink-0 tabular-nums text-muted">{l.quantity > 1 && `${l.quantity} шт. `}{kgs(l.line_total_kgs!)}</span></li>))}</ul>
       <div className="mt-5 flex flex-wrap gap-2">
-        {cart && <a href={cart} target="_blank" rel="noopener noreferrer" className={action(!bargain)}><ShoppingCart size={17} aria-hidden />Положить в корзину {order.name}</a>}
-        {store?.whatsapp && !store.is_demo && <a href={whatsappLink(store.whatsapp, text)} target="_blank" rel="noopener noreferrer"
+        {cart && <a href={cart} target="_blank" rel="noopener noreferrer" onClick={go("cart", () => cart)} className={action(!bargain)}><ShoppingCart size={17} aria-hidden />Положить в корзину {order.name}</a>}
+        {store?.whatsapp && !store.is_demo && <a href={whatsappLink(store.whatsapp, text(code))} target="_blank" rel="noopener noreferrer" onClick={go("whatsapp", (number) => whatsappLink(store.whatsapp!, text(number)))}
           className={cx(action(bargain || !cart), bargain && "order-first")}><MessageCircle size={17} aria-hidden />{bargain ? "Запросить цену в WhatsApp" : "Отправить в WhatsApp"}</a>}
-        <Button className="min-h-11 border-muted/40" onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => undefined)}>{copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}{copied ? "Скопировано" : "Скопировать заказ"}</Button>
+        <Button className="min-h-11 border-muted/40" onClick={() => void copy()}>{copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}{copied ? "Скопировано" : "Скопировать заказ"}</Button>
       </div>
+      {code && <p role="status" className="mt-3 text-sm">Номер заказа <strong className="tabular-nums">{code}</strong>. {cart ? "В корзину магазина он не передаётся, назовите его менеджеру." : "Назовите его, если магазин спросит, откуда вы."}</p>}
       {cart && <p className="mt-3 text-sm text-muted">Откроется корзина магазина с этими товарами. Нажмите один раз: повторное нажатие добавит их ещё раз.</p>}
       {store?.is_demo && <p className="mt-3 text-sm text-muted">Демо-магазину писать некуда. У настоящего магазина здесь будет кнопка WhatsApp.</p>}
     </li>

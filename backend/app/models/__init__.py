@@ -10,8 +10,10 @@ from app.models.catalog import (
     Store,
 )
 from app.models.ops import AdminAuditLog, ParserError, ParserRun, User
+from app.models.orders import Order, SiteCounter
 
 __all__ = [
-    "AdminAuditLog", "Base", "Build", "BuildItem", "CpuMotherboardSupport", "MatchCandidate", "ParserError",
-    "ParserRun", "PriceHistory", "Product", "ProductOffer", "ProductSpecification", "Store", "User",
+    "AdminAuditLog", "Base", "Build", "BuildItem", "CpuMotherboardSupport", "MatchCandidate", "Order", "ParserError",
+    "ParserRun", "PriceHistory", "Product", "ProductOffer", "ProductSpecification", "SiteCounter", "Store",
+    "User",
 ]

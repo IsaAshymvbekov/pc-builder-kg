@@ -1,33 +1,25 @@
 "use client";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Button, cx, ErrorNotice, Notice, Panel, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { markStaff } from "@/lib/count";
 import { ago, kgs } from "@/lib/format";
 import type { Product, ProductPage } from "@/lib/types";
+import { Orders } from "./orders";
+import { Statistics } from "./statistics";
+import { Load, Problem, useAction } from "./shared";
 import { availabilityLabel, categoryOne, freshnessLabel } from "@/locales/ru";
 
 interface Dash { products: number; offers: number; active_stores: number; fresh: number; aging: number; stale: number; needs_review: number; errors_7d: number; last_sync_at: string | null }
-interface AStore { id: string; slug: string; name: string; status: string; status_note: string | null; whatsapp: string | null; integration_type: string; integration_config: Record<string, unknown>; sync_interval_minutes: number; fresh_hours: number; stale_hours: number; last_sync_at: string | null }
+interface AStore { id: string; slug: string; name: string; status: string; status_note: string | null; whatsapp: string | null; commission_percent: string; integration_type: string; integration_config: Record<string, unknown>; sync_interval_minutes: number; fresh_hours: number; stale_hours: number; last_sync_at: string | null }
 interface Run { id: string; store_name: string; source: string; started_at: string; status: string; products_found: number; products_created: number; offers_created: number; offers_updated: number; sent_to_review: number; errors_count: number; note: string | null }
 interface Review { offer_id: string; store_name: string; raw_title: string; category: string | null; brand: string | null; model: string | null; mpn: string | null; price_kgs: string; product_url: string | null; reason: string | null; candidates: { product_id: string; name: string; slug: string; score: string; reason: string }[] }
 interface AOffer { id: string; product_name: string | null; product_slug: string | null; raw_title: string; store_name: string; price_kgs: string; availability: string; freshness: "fresh" | "aging" | "stale" | "unknown"; last_checked_at: string | null; is_hidden: boolean; match_status: string }
 
 const STORE_STATUS: Record<string, string> = { active: "Работает", pending_verification: "Ждёт разрешения", disabled: "Отключён", error: "Ошибка источника" };
 const RUN_STATUS: Record<string, string> = { running: "Идёт", success: "Успешно", partial: "С ошибками", failed: "Не удалось" };
-
-/** Any admin action: send, then refresh everything the admin sees. */
-function useAction<T = void>(fn: (v: T) => Promise<unknown>) {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries() });
-}
-const Problem = ({ error }: { error: Error | null }) => error && <p role="alert" className="mt-2 text-sm text-bad">{error.message}</p>;
-
-function Load<T>({ path, children }: { path: string; children: (d: T) => ReactNode }) {
-  const q = useQuery({ queryKey: ["admin", path], queryFn: () => api<T>(`/admin${path}`) });
-  return q.error ? <ErrorNotice error={q.error} retry={() => q.refetch()} /> : q.data ? <>{children(q.data)}</> : <Skeleton className="h-48" />;
-}
 
 function Login() {
   const login = useAction((f: FormData) => api("/auth/login", { body: { email: f.get("email"), password: f.get("password") } }));
@@ -67,10 +59,11 @@ function StoreCard({ s, admin }: { s: AStore; admin: boolean }) {
         <form className="mt-3 grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={(e) => {
           e.preventDefault(); const f = new FormData(e.currentTarget), num = (k: string) => Number(f.get(k));
           let config: unknown; try { config = JSON.parse(String(f.get("config"))); } catch { return alert("Настройки: проверьте формат JSON"); }
-          patch.mutate({ whatsapp: String(f.get("whatsapp")).replace(/\D/g, "") || null, integration_type: f.get("type"), integration_config: config, sync_interval_minutes: num("interval"), fresh_hours: num("fresh"), stale_hours: num("stale") });
+          patch.mutate({ whatsapp: String(f.get("whatsapp")).replace(/\D/g, "") || null, commission_percent: String(f.get("commission")).replace(",", ".") || "0", integration_type: f.get("type"), integration_config: config, sync_interval_minutes: num("interval"), fresh_hours: num("fresh"), stale_hours: num("stale") });
         }}>
           <label className="sm:col-span-3"><span className="mb-1 block text-muted">Способ загрузки</span><select name="type" defaultValue={s.integration_type} className="field"><option value="manual">Файл вручную</option><option value="feed">Прайс-лист по ссылке</option>{!["manual", "feed"].includes(s.integration_type) && <option value={s.integration_type}>Адаптер {s.integration_type}</option>}</select></label>
           <label className="sm:col-span-3"><span className="mb-1 block text-muted">WhatsApp для заказов, с кодом страны</span><input name="whatsapp" inputMode="tel" defaultValue={s.whatsapp ?? ""} placeholder="996700123456" className="field" /></label>
+          <label className="sm:col-span-3"><span className="mb-1 block text-muted">Комиссия с оплаченного заказа, %. Действует на новые заказы</span><input name="commission" inputMode="decimal" defaultValue={Number(s.commission_percent)} className="field" /></label>
           <label><span className="mb-1 block text-muted">Интервал, мин</span><input name="interval" type="number" min={15} defaultValue={s.sync_interval_minutes} className="field" /></label>
           <label><span className="mb-1 block text-muted">Свежая до, ч</span><input name="fresh" type="number" min={1} defaultValue={s.fresh_hours} className="field" /></label>
           <label><span className="mb-1 block text-muted">Устарела после, ч</span><input name="stale" type="number" min={2} defaultValue={s.stale_hours} className="field" /></label>
@@ -205,12 +198,14 @@ function Specs({ admin }: { admin: boolean }) {
   );
 }
 
-const TABS = [["stores", "Магазины"], ["review", "На проверку"], ["runs", "Обновления"], ["offers", "Предложения"], ["specs", "Товары"]] as const;
+const TABS = [["orders", "Заказы"], ["stats", "Статистика"], ["stores", "Магазины"], ["review", "На проверку"], ["runs", "Обновления"], ["offers", "Предложения"], ["specs", "Товары"]] as const;
 
 export function Admin() {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("stores");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("orders");
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ email: string; role: string }>("/auth/me"), retry: false });
   const logout = useAction(() => api("/auth/logout", { method: "POST" }));
+  const allowed = ["admin", "editor"].includes(me.data?.role ?? "");
+  useEffect(() => { if (allowed) markStaff(); }, [allowed]);
   if (me.isLoading) return <Skeleton className="h-96" />;
   if (me.error) return me.error instanceof ApiError && me.error.status === 401 ? <Login /> : <ErrorNotice error={me.error} retry={() => me.refetch()} />;
   if (!["admin", "editor"].includes(me.data!.role)) return <Notice title="Нет доступа">Этот раздел открыт только редакторам.</Notice>;
@@ -219,7 +214,7 @@ export function Admin() {
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold tracking-tight">Управление</h1><div className="flex items-center gap-2 text-sm text-muted">{me.data!.email}<Button variant="ghost" onClick={() => logout.mutate()}>Выйти</Button></div></div>
       <Load<Dash> path="/dashboard">{(d) => <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">{([["Товары", d.products], ["Предложения", d.offers], ["Свежие цены", d.fresh], ["Устаревшие цены", d.stale], ["Ждут проверки", d.needs_review], ["Активные магазины", d.active_stores], ["Ошибки за 7 дней", d.errors_7d], ["Последнее обновление", d.last_sync_at ? ago(d.last_sync_at) : "не было"]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="mt-0.5 font-semibold tabular-nums">{v}</dd></div>)}</dl>}</Load>
       <Panel className="mt-8 px-4 pb-6 sm:px-6"><div role="tablist" aria-label="Разделы" className="flex overflow-x-auto border-b border-line">{TABS.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("whitespace-nowrap border-b-2 px-3 py-4 text-sm font-medium", tab === k ? "border-link" : "border-transparent text-muted hover:text-ink")}>{l}</button>)}</div>
-        <div role="tabpanel">{tab === "stores" ? <Stores admin={me.data!.role === "admin"} /> : tab === "runs" ? <Runs /> : tab === "offers" ? <Offers /> : tab === "specs" ? <Specs admin={me.data!.role === "admin"} />
+        <div role="tabpanel">{tab === "orders" ? <Orders admin={me.data!.role === "admin"} /> : tab === "stats" ? <Statistics /> : tab === "stores" ? <Stores admin={me.data!.role === "admin"} /> : tab === "runs" ? <Runs /> : tab === "offers" ? <Offers /> : tab === "specs" ? <Specs admin={me.data!.role === "admin"} />
           : <Load<{ items: Review[]; total: number }> path="/products/review">{(d) => d.total ? <><p className="max-w-prose py-4 text-sm text-muted">Под каждым предложением магазина показано, на что оно похоже. Если это одно и то же до версии и цвета, нажмите «Тот же товар», и цены окажутся рядом. Если отличается объём, цвет или версия, нажмите «Другой, создать новый». Сомневаетесь, создайте новый: лишнюю карточку потом можно объединить, а чужая цена введёт людей в заблуждение.</p><ul>{d.items.map((r) => <ReviewCard key={r.offer_id} r={r} />)}</ul></> : <p className="py-6 text-muted">Всё разобрано.</p>}</Load>}</div></Panel>
     </>
   );

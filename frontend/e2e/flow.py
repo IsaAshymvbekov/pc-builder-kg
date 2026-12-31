@@ -73,6 +73,12 @@ def run(p, name, viewport):
     expect(page.locator("#order h3")).to_have_count(1)
     page.get_by_role("button", name="Где дешевле").click()
     assert page.locator("#order h3").count() > 1
+    # An order gets a number, and pressing again keeps it.
+    page.locator("#order").get_by_role("button", name="Скопировать заказ").first.click()
+    number = page.locator("#order").get_by_text("Номер заказа").first; expect(number).to_be_visible(); code = number.locator("strong").inner_text()
+    page.wait_for_timeout(300); page.locator("#order").get_by_role("button", name=re.compile("Скопирова")).first.click(); page.wait_for_timeout(500)
+    assert page.locator("#order").get_by_text("Номер заказа").count() == 1 and number.locator("strong").inner_text() == code
+    shot("order")
     # A wrong part must turn the verdict red.
     page.goto(f"{BASE}/catalog/motherboard")
     row = page.get_by_role("listitem").filter(has_text="B550M Plus")
@@ -114,6 +120,10 @@ def run(p, name, viewport):
         page.get_by_label("Почта").fill(os.environ["ADMIN_EMAIL"]); page.get_by_label("Пароль").fill(os.environ["ADMIN_PASSWORD"])
         page.get_by_role("button", name="Войти").click()
         expect(page.get_by_role("heading", name="Управление")).to_be_visible(); shot("admin")
+        page.get_by_label("Номер заказа").fill(code); expect(page.get_by_role("heading", name=re.compile("^PCBG"))).to_have_count(1)
+        page.get_by_role("tabpanel").locator("form select").select_option("paid"); page.get_by_role("button", name="Сохранить").click()
+        expect(page.get_by_role("heading", name=re.compile(f"{code}.*Оплачен"))).to_be_visible(); shot("orders")
+        page.get_by_role("tab", name="Статистика").click(); expect(page.get_by_text("Чаще заказывают")).to_be_visible(); shot("stats")
         page.get_by_role("tab", name="На проверку").click(); expect(page.get_by_role("tabpanel").get_by_role("heading").first).to_be_visible(); shot("review")
         # Fill a board's CPU list, and see it reach the public verdict.
         page.get_by_role("tab", name="Товары").click()
