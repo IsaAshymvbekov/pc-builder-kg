@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { PRICE_NOTE } from "@/components/builder/summary";
+import { PRICE_NOTE, SCOPE_NOTE } from "@/components/builder/summary";
 import { ProductImage } from "@/components/products/product-image";
 import { Button, cx, ErrorNotice, Notice, Panel, Skeleton, STATUS_COLOR, StatusIcon } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -65,12 +65,13 @@ export function AutoBuild() {
             <div className="relative w-full sm:w-64"><input id="budget" name="budget" type="number" inputMode="numeric" min={5000} max={5_000_000} required value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="100000" className="field h-12 pr-14 text-lg" /><span className="pointer-events-none absolute right-4 top-3 text-muted">сом</span></div>
             {QUICK.map((q) => <Button key={q} className="px-3" aria-pressed={draft === String(q)} onClick={() => setDraft(String(q))}>{q.toLocaleString("ru-RU")}</Button>)}
           </div>
+          <p className="mt-2 text-sm text-muted">Только на системный блок. Если нужен и монитор, вычтите его цену из бюджета.</p>
           <fieldset className="mt-6"><legend className="font-medium">Для чего</legend>
             <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-6">{PURPOSES.map(([v, title, hint]) => (
               <label key={v} className={cx("cursor-pointer rounded-control border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-link", purpose === v ? "border-glow bg-accent/20" : "border-line hover:border-muted")}>
                 <input type="radio" name="purpose" value={v} checked={purpose === v} onChange={() => setPurpose(v)} className="sr-only" /><span className="block font-medium">{title}</span><span className={cx("mt-0.5 block text-sm", purpose !== v && "text-muted")}>{hint}</span></label>))}</div></fieldset>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {["gaming", "competitive"].includes(purpose) && choice("resolution", "Монитор", [["1080p", "Full HD (1080p)"], ["1440p", "2K (1440p)"], ["4k", "4K"]])}
+            {["gaming", "competitive"].includes(purpose) && choice("resolution", "Разрешение вашего монитора", [["1080p", "Full HD (1080p)"], ["1440p", "2K (1440p)"], ["4k", "4K"]])}
             {choice("cpu", "Процессор", [["", "Любой"], ["AMD", "AMD"], ["Intel", "Intel"]])}
             {purpose !== "office" && choice("gpu", "Видеокарта", [["", "Любая"], ["NVIDIA", "NVIDIA"], ["AMD", "AMD"], ["Intel", "Intel"]])}
             {choice("store", "Где покупать", [["", "Где дешевле"], ...stores.map((s): [string, string] => [s.slug, `Всё в ${s.name}`])])}
@@ -87,8 +88,8 @@ export function AutoBuild() {
             {data.problem && <Notice title={data.problem}>{data.advice.map((a) => <p key={a} className="mt-1">{a}</p>)}</Notice>}
             {!data.problem && data.advice.map((a) => <p key={a} className="mb-5 rounded-control bg-raised px-4 py-3 text-sm">{a}</p>)}
             {data.closest && <div className="mt-5 max-w-md"><Plan plan={data.closest} budget={budget} /></div>}
-            {plans.length > 0 && <><div className={cx("grid items-start gap-5", plans.length > 1 && "lg:grid-cols-3")}>{plans.map((p) => <Plan key={p.style} plan={p} budget={budget} />)}</div>
-              <p className="mt-6 max-w-prose text-sm text-muted">{PRICE_NOTE} Скорость деталей мы сравниваем приблизительно, это не результаты тестов. Монитор, клавиатура, мышь и Windows в сумму не входят.</p></>}
+            {plans.length > 0 && <><p className="mb-4 text-sm">{SCOPE_NOTE}</p><div className={cx("grid items-start gap-5", plans.length > 1 && "lg:grid-cols-3")}>{plans.map((p) => <Plan key={p.style} plan={p} budget={budget} />)}</div>
+              <p className="mt-6 max-w-prose text-sm text-muted">{PRICE_NOTE} Скорость деталей мы сравниваем приблизительно, это не результаты тестов.</p></>}
           </div>)}
       </div>
     </>
