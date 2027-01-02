@@ -45,7 +45,7 @@ export function AutoBuild() {
   const budget = Number(params.get("budget")) || 0, asked = budget >= 5000 && budget <= 5_000_000;
   const [draft, setDraft] = useState(params.get("budget") ?? ""), [purpose, setPurpose] = useState(params.get("purpose") ?? "gaming"), [screen, setScreen] = useState(params.get("monitor") === "1");
   const body = { budget_kgs: budget, purpose: params.get("purpose") ?? "gaming", resolution: params.get("resolution") ?? "1080p", cpu_brand: params.get("cpu") || null,
-    gpu_brand: params.get("gpu") || null, store_slug: params.get("store") || null, upgradable: params.get("upgrade") === "1", used: params.get("used") === "1", monitor: params.get("monitor") === "1" };
+    gpu_brand: params.get("gpu") || null, store_slug: params.get("store") || null, upgradable: params.get("upgrade") === "1", used: params.get("used") === "1", monitor: params.get("monitor") === "1", refresh_rate: (params.get("monitor") === "1" && Number(params.get("hz"))) || null };
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["auto", body], queryFn: () => api<Result>("/auto-build/generate", { body }), enabled: asked, placeholderData: keepPreviousData, staleTime: 120_000, retry: false });
   useEffect(() => { if (asked) count("auto"); }, [asked]);
   const stores = useQuery({ queryKey: ["stores"], queryFn: () => api<Store[]>("/stores"), staleTime: 300_000 }).data?.filter((s) => s.status === "active") ?? [];
@@ -58,7 +58,7 @@ export function AutoBuild() {
       <p className="mt-2 max-w-prose text-muted">Назовите сумму и задачу. Мы соберём совместимый компьютер из того, что сейчас есть в магазинах, и объясним выбор каждой детали.</p>
       <Panel className="mt-6 p-5 sm:p-7">
         <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), p = new URLSearchParams();
-          for (const k of ["budget", "purpose", "resolution", "cpu", "gpu", "store", "upgrade", "used", "monitor"]) if (field(f.get(k))) p.set(k, field(f.get(k)));
+          for (const k of ["budget", "purpose", "resolution", "cpu", "gpu", "store", "upgrade", "used", "monitor", "hz"]) if (field(f.get(k))) p.set(k, field(f.get(k)));
           router.replace(`${path}?${p}`, { scroll: false }); }}>
           <label htmlFor="budget" className="font-medium">Бюджет</label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -72,7 +72,8 @@ export function AutoBuild() {
               <label key={v} className={cx("cursor-pointer rounded-control border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-link", purpose === v ? "border-glow bg-accent/20" : "border-line hover:border-muted")}>
                 <input type="radio" name="purpose" value={v} checked={purpose === v} onChange={() => setPurpose(v)} className="sr-only" /><span className="block font-medium">{title}</span><span className={cx("mt-0.5 block text-sm", purpose !== v && "text-muted")}>{hint}</span></label>))}</div></fieldset>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {(screen || ["gaming", "competitive"].includes(purpose)) && choice("resolution", screen ? "Какой монитор" : "Разрешение вашего монитора", [["1080p", "Full HD (1080p)"], ["1440p", "2K (1440p)"], ["4k", "4K"]])}
+            {(screen || ["gaming", "competitive"].includes(purpose)) && choice("resolution", screen ? "Чёткость монитора" : "Чёткость вашего монитора", [["1080p", "Full HD, обычная"], ["1440p", "2K, чётче"], ["4k", "4K, самая чёткая"]])}
+            {screen && choice("hz", "Плавность монитора", [["", "Подберите сами"], ["100", "от 100 Гц, учёба и работа"], ["144", "от 144 Гц, игры"], ["180", "от 180 Гц, быстрые игры"], ["240", "от 240 Гц, киберспорт"]])}
             {choice("cpu", "Процессор", [["", "Любой"], ["AMD", "AMD"], ["Intel", "Intel"]])}
             {purpose !== "office" && choice("gpu", "Видеокарта", [["", "Любая"], ["NVIDIA", "NVIDIA"], ["AMD", "AMD"], ["Intel", "Intel"]])}
             {choice("store", "Где покупать", [["", "Где дешевле"], ...stores.map((s): [string, string] => [s.slug, `Всё в ${s.name}`])])}

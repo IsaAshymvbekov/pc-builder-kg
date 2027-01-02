@@ -22,6 +22,7 @@ NAMES = {"economy": ("Экономная", "Не больше 75% бюджета
          "closest": ("Самая дешёвая подходящая", "Дешевле под эти условия из наличия не собрать.")}
 JOB = {"gaming": "игр", "competitive": "киберспорта", "workstation": "рабочих программ", "programming": "разработки",
        "ai": "нейросетей", "office": "офиса"}
+SCREENS = {"1080p": "Full HD", "1440p": "2K", "4k": "4K"}
 USED = " Деталь б/у: проверьте её при покупке и уточните гарантию."
 _TTL = 120
 _pools: dict[tuple, tuple[float, dict]] = {}
@@ -73,14 +74,16 @@ class AutoBuildService:
         wish = Wish(data.budget_kgs, data.purpose, data.resolution, data.cpu_brand, data.gpu_brand, data.upgradable)
         pool, where = self._pool(store, data.used), f" в {store.name}" if store else ""
         named = [o for o in pool.get("monitor", ()) if not o.part.name.startswith(NO_BRAND)]
-        screen = screens.choose(named, data.budget_kgs, data.purpose, data.resolution) if data.monitor else None
+        screen = screens.choose(named, data.budget_kgs, data.purpose, data.resolution,
+                                data.refresh_rate) if data.monitor else None
         if screen:
             wish = replace(wish, extra=screen.price)
         found = Optimizer(pool, wish).solve(self.compat.check)
         out = AutoBuildOut(plans=[self._present(s, p, wish, store, screen) for s, p in found.plans.items()], advice=[])
         if data.monitor and not screen:
-            out.advice.append(f"Подходящего монитора с известными характеристиками и ценой{where} сейчас нет. "
-                              "Ниже цена без монитора.")
+            wanted = f" от {data.refresh_rate} Гц" if data.refresh_rate else ""
+            out.advice.append(f"Монитора {SCREENS[data.resolution]}{wanted} с известной ценой{where} сейчас нет. "
+                              f"{'Попробуйте частоту ниже. ' if wanted else ''}Дальше цена без монитора.")
         if found.missing:
             names = ", ".join(CATEGORIES[c].lower() for c in found.missing)
             out.problem = f"Не из чего собрать{where}: нет подходящих товаров с актуальной ценой ({names})."

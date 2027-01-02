@@ -16,6 +16,7 @@ class AutoBuildIn(BaseModel):
     upgradable: bool = Field(False, description="Предпочесть платформу, где процессор можно будет заменить")
     used: bool = Field(False, description="Рассматривать и б/у детали")
     monitor: bool = Field(False, description="Включить монитор в тот же бюджет")
+    refresh_rate: Literal[75, 100, 144, 180, 240] | None = Field(None, description="Частота монитора не ниже, Гц")
     store_slug: str | None = Field(None, max_length=80, description="Собрать целиком из одного магазина")
 
 

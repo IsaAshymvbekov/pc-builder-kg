@@ -88,3 +88,12 @@ def test_monitor_changes_nothing_in_the_verdict(desk, db):
     after = desk.post("/api/v1/builds/evaluate", json={"items": [*parts, {"product_id": str(m.id), "quantity": 2}]}).json()
     assert after["compatibility"] == before["compatibility"]
     assert Decimal(after["total_kgs"]) > Decimal(before["total_kgs"])
+
+
+def test_the_buyer_names_the_refresh_rate(desk):
+    pick = lambda **kw: names(ask(desk, 130000, monitor=True, **kw)["plans"][0])["monitor"]  # noqa: E731
+    assert "24B36H" in pick(refresh_rate=100) and "G244F" in pick(refresh_rate=144)
+    assert "G244F" in pick(refresh_rate=144, purpose="office")
+    out = ask(desk, 130000, monitor=True, refresh_rate=240)
+    assert "Full HD от 240 Гц" in " ".join(out["advice"]) and "monitor" not in names(out["plans"][0])
+    assert desk.post(URL, json={"budget_kgs": 130000, "monitor": True, "refresh_rate": 99}).status_code == 422

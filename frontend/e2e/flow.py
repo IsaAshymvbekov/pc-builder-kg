@@ -51,8 +51,8 @@ def run(p, name, viewport):
     page.get_by_label("Бюджет").fill("20000"); page.get_by_role("button", name="Подобрать", exact=True).click()
     expect(page.get_by_text(re.compile("не получится"))).to_be_visible(); shot("auto-low")
     # A monitor is paid from the same budget and lands in the configurator.
-    page.goto(f"{BASE}/auto-build?budget=150000"); page.get_by_label("Нужен и монитор").check(); page.get_by_role("button", name="Подобрать", exact=True).click()
-    expect(page.get_by_text("Монитор уже в цене").first).to_be_visible(); shot("auto-monitor")
+    page.goto(f"{BASE}/auto-build?budget=150000"); page.get_by_label("Нужен и монитор").check(); page.get_by_label("Чёткость монитора").select_option("1440p"); page.get_by_label("Плавность монитора").select_option("144"); page.get_by_role("button", name="Подобрать", exact=True).click()
+    expect(page.get_by_text("Монитор уже в цене").first).to_be_visible(); expect(page.get_by_text("View 27 QHD").first).to_be_visible(); shot("auto-monitor")
     page.goto(f"{BASE}/auto-build?budget=120000")
     page.get_by_role("button", name=re.compile("^Открыть в конфигураторе")).first.click(); page.wait_for_url("**/builder")
     expect(page.get_by_role("button", name=re.compile("^Убрать .*Ryzen|^Убрать .*Core")).first).to_be_visible()
