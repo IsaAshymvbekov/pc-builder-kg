@@ -12,9 +12,9 @@ CATEGORIES: dict[str, str] = {
     "case": "Корпуса", "cooler": "Охлаждение процессора", "fan": "Вентиляторы",
     "monitor": "Мониторы", "peripheral": "Периферия",
 }
-BUILD_CATEGORIES = ("cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan")
+BUILD_CATEGORIES = ("cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan", "monitor")
 REQUIRED_CATEGORIES = ("cpu", "motherboard", "ram", "psu", "case")
-MULTIPLE_CATEGORIES = ("ram", "ssd", "hdd", "fan")  # several different products allowed
+MULTIPLE_CATEGORIES = ("ram", "ssd", "hdd", "fan", "monitor")  # several different products allowed
 
 
 @dataclass(frozen=True)
@@ -165,6 +165,10 @@ def _canon_text(key: str, raw: str) -> str:
             return "SATA"
     if key == "cooler_type":
         return "liquid" if re.search(r"СЖО|ЖИДК|ВОДЯН|LIQUID|AIO", compact) else "air"
+    if key == "resolution" and (m := re.search(r"(\d{3,4})\s*[xх×*]\s*(\d{3,4})", s, re.I)):
+        return f"{m[1]}×{m[2]}"
+    if key == "panel" and (m := re.search(r"OLED|IPS|VA|TN", compact)):  # "Fast IPS", "QD-OLED"
+        return m[0]
     if key == "radiator_size" and (m := re.search(r"\d{3}", compact)):
         return m[0]
     return s

@@ -5,7 +5,7 @@ export interface Item { product_id: string; category: string; quantity: number; 
 export interface Mine { id: string; title: string; share_token: string; edit_token: string; saved_at: string }
 
 /** Several different products are allowed only here; everywhere else a new choice replaces the old. */
-export const MULTIPLE = ["ram", "ssd", "hdd", "fan"];
+export const MULTIPLE = ["ram", "ssd", "hdd", "fan", "monitor"];
 export const COMPARE_LIMIT = 4;
 
 interface State {

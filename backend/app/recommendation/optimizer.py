@@ -51,6 +51,7 @@ class Wish:
     cpu_brand: str | None = None
     gpu_brand: str | None = None
     upgradable: bool = False
+    extra: Decimal = Decimal(0)  # spent outside the PC (a monitor) but inside the same budget
 
 
 @dataclass
@@ -307,11 +308,11 @@ class Optimizer:
         plans, seen = self.plans(), set()
         if self.wish.upgradable:
             lasting = [p for p in plans if self._lasting(p)]
-            if any(p.price <= self.wish.budget for p in lasting):
+            if any(p.price + self.wish.extra <= self.wish.budget for p in lasting):
                 plans = lasting
         previous: Plan | None = None
         for style, share in MINIMUM_SHARE.items():
-            limit = self.wish.budget * share
+            limit = self.wish.budget * share - self.wish.extra
             # Saving matters more in the cheaper styles; the last one only wants the result.
             thrift = {"economy": 0.45, "balanced": 0.2, "maximum": 0.02}[style]
             pool = [p for p in plans if p.price <= limit]
@@ -335,7 +336,8 @@ class Optimizer:
             result.closest = self._verified(plans, check, by_doubt=False)
         else:
             top = max(result.plans.values(), key=lambda p: p.power)
-            step = [p for p in plans if self.wish.budget < p.price <= self.wish.budget * Decimal("1.3")
+            room = self.wish.budget - self.wish.extra
+            step = [p for p in plans if room < p.price <= room + self.wish.budget * Decimal("0.3")
                     and p.power >= top.power * 1.15]
             for p in step:
                 p.score = -float(p.price)

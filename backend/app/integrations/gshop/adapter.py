@@ -23,6 +23,7 @@ CATEGORIES = {"components-cpu": "cpu", "components-motherboard": "motherboard", 
               "components-gpu": "gpu", "components-ssd": "ssd", "components-hdd": "hdd", "components-psu": "psu",
               "components-case": "case", "components-cooler-air": "cooler", "components-cooler-liquid": "cooler",
               "components-fans": "fan"}
+SHELVES = {**{f"components/{k}": v for k, v in CATEGORIES.items()}, "monitor": "monitor"}
 
 
 def listed_slugs(html: str) -> list[str]:
@@ -142,6 +143,9 @@ def to_specs(category: str, f: dict[str, str], title: str) -> dict[str, str | No
                 "supported_sockets": _sockets(sockets) or None,
                 "height_mm": None if radiator else _num(first("Высота")),
                 "tdp_rating": _num(first("Рассеиваемая мощность", "Рассеивает"))}
+    if category == "monitor":
+        return {"diagonal": _num(first("Диагональ")), "resolution": first("Разрешение"),
+                "refresh_rate": _num(first("Частота обновления", "Частота")), "panel": first("Матрица")}
     return {"size_mm": _num(first("Размер")), "connector": first("Разъём")}
 
 
@@ -184,8 +188,8 @@ class GshopAdapter(CrawlingAdapter):
         return sitemap_dates(self._client.get(f"{BASE}/sitemap-products.xml").content)
 
     def listing(self):
-        for path, category in CATEGORIES.items():
-            slugs = listed_slugs(self._client.get(f"{BASE}/category/components/{path}").text)
+        for path, category in SHELVES.items():
+            slugs = listed_slugs(self._client.get(f"{BASE}/category/{path}").text)
             if not slugs:  # a silent empty list would look like the whole shelf was sold out
                 raise IntegrationError(f"Раздел {path} пуст: похоже, сайт изменился")
             yield from ((slug, category) for slug in slugs)

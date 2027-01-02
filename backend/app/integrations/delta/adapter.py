@@ -8,6 +8,7 @@ Traps found on the site: category pages mix in recommended goods from other sect
 the socket.
 """
 import re
+from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
@@ -22,7 +23,8 @@ SHELVES = {"processory": "cpu", "materinskie-platy": "motherboard", "operativnay
            "nakopiteli-dannyh-ru/form-faktor-m.2": "ssd", "korpusa-dlya-pk": "case",
            "sistemy-ohlazhdeniya/kulery-dlya-processorov": "cooler",
            "sistemy-ohlazhdeniya/sistema-zhidkostnogo-ohlazhdeniya": "cooler",
-           "sistemy-ohlazhdeniya/ventilyatory-dlya-korpusov": "fan"}
+           "sistemy-ohlazhdeniya/ventilyatory-dlya-korpusov": "fan",
+           "../kompyutery-i-periferiya/monitory-ru": "monitor"}
 MAX_PAGES = 40
 
 
@@ -80,12 +82,13 @@ class DeltaAdapter(CrawlingAdapter):
 
     def listing(self):
         for shelf, category in SHELVES.items():
-            slugs, pages = listed(self._client.get(f"{ROOT}/{shelf}/").text)
+            root = urljoin(f"{ROOT}/", f"{shelf}/")
+            slugs, pages = listed(self._client.get(root).text)
             if not slugs:
                 raise IntegrationError(f"Раздел {shelf} пуст: похоже, сайт изменился")
             yield from ((s, category) for s in slugs)
             for n in range(2, min(pages, MAX_PAGES) + 1):
-                yield from ((s, category) for s in listed(self._client.get(f"{ROOT}/{shelf}/page-{n}/").text)[0])
+                yield from ((s, category) for s in listed(self._client.get(f"{root}page-{n}/").text)[0])
 
     def read(self, slug, category):
         return parse_product(self._client.get(f"{BASE}/{slug}/").text, slug, category)

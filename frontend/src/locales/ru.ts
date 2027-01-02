@@ -17,6 +17,6 @@ export const availabilityLabel: Record<string, string> = {
 export const conditionLabel: Record<string, string> = { new: "Новый", used: "Б/у", refurbished: "Восстановленный" };
 export const categoryOne: Record<string, string> = {
   cpu: "Процессор", gpu: "Видеокарта", motherboard: "Материнская плата", ram: "Оперативная память", ssd: "SSD",
-  hdd: "Жёсткий диск", psu: "Блок питания", case: "Корпус", cooler: "Кулер", fan: "Вентиляторы",
+  hdd: "Жёсткий диск", psu: "Блок питания", case: "Корпус", cooler: "Кулер", fan: "Вентиляторы", monitor: "Монитор",
 };
 export const cooler: Record<string, string> = { air: "Воздушный", liquid: "Жидкостный" };

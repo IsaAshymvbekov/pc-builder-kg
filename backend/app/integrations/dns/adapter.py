@@ -21,7 +21,8 @@ SHELVES = {
     "dd58148920724e77/ssd-m2-nakopiteli": "ssd", "8a9ddfba20724e77/ssd-nakopiteli": "ssd",
     "17a8914916404e77/zestkie-diski-35": "hdd", "17a89c2216404e77/bloki-pitania": "psu",
     "17a89c5616404e77/korpusa": "case", "17a9cc2d16404e77/kulery-dla-processorov": "cooler",
-    "17a9cc9816404e77/sistemy-zidkostnogo-ohlazdenia": "cooler", "17a9cf0216404e77/ventilatory-dla-korpusa": "fan"}
+    "17a9cc9816404e77/sistemy-zidkostnogo-ohlazdenia": "cooler", "17a9cf0216404e77/ventilatory-dla-korpusa": "fan",
+    "17a8943716404e77/monitory": "monitor"}
 PAGE_SIZE, MAX_PAGES = 20, 30
 _SECTIONS = {"одна": 1, "две": 2, "три": 3, "четыре": 4}
 
@@ -170,6 +171,9 @@ def to_specs(category: str, f: dict[str, str]) -> dict[str, str | None]:
             size = int(m[1]) * _SECTIONS.get(m[2].lower(), 0) if m else 0
             return {**out, "cooler_type": "жидкостный", "radiator_size": str(size) if size else None}
         return {**out, "cooler_type": "воздушный", "height_mm": _num(f.get("Высота"))}
+    if category == "monitor":
+        return {"diagonal": _num(f.get("Диагональ экрана")), "resolution": f.get("Максимальное разрешение"),
+                "refresh_rate": _num(f.get("Частота при максимальном разрешении")), "panel": f.get("Тип матрицы")}
     packed = next((v for k, v in f.items() if re.search(r"вентилятор\w* в (комплекте|упаковке)", k, re.I)), None)
     return {"size_mm": _num(f.get("Размер вентилятора")), "pack_count": _num(packed),
             "connector": f.get("Тип разъема питания вентилятора")}

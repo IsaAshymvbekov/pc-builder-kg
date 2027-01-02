@@ -71,7 +71,9 @@ CASES = {
              {"motherboard_form_factors": ["ATX", "Micro-ATX", "Mini-ITX"], "max_gpu_length_mm": 260, "max_cooler_height_mm": 145, "fans_included": 0, "fan_slots_120": 5}),
     "cooler": ("Система охлаждения DEEPCOOL LE240 V2 PURE WHITE белая", {"Сокет": "AM5, LGA 1150, LGA 1851, LGA 1700, LGA 1151, AM4, LGA 1200, LGA 1151-v2",
                "Монтажный размер радиатора": "120 мм - две секции", "Рассеиваемая мощность, TDP": "280 Вт"}, {"cooler_type": "liquid", "radiator_size": "240", "tdp_rating": 280}),
-    "fan": ("Вентилятор DEXP DX92NFDB черный", {"Размер вентилятора": "92 x 92 мм", "Тип разъема питания вентилятора": "3 pin", "Количество вентиляторов в комплекте": "1 шт"}, {"size_mm": 92, "connector": "3 pin", "pack_count": 1})}
+    "fan": ("Вентилятор DEXP DX92NFDB черный", {"Размер вентилятора": "92 x 92 мм", "Тип разъема питания вентилятора": "3 pin", "Количество вентиляторов в комплекте": "1 шт"}, {"size_mm": 92, "connector": "3 pin", "pack_count": 1}),
+    "monitor": ('23.8" Монитор AOC 24B36H черный', {"Диагональ экрана": "23.8 дюйм", "Максимальное разрешение": "1920x1080", "Тип матрицы": "IPS",
+                "Частота при максимальном разрешении": "120 Гц"}, {"diagonal": 23.8, "resolution": "1920×1080", "panel": "IPS", "refresh_rate": 120})}
 
 
 @pytest.mark.parametrize("category", CASES)

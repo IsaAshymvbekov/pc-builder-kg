@@ -16,6 +16,7 @@ export function suggestFilters(category: string, lines: BuildLine[]): Record<str
     cooler: { supported_sockets: spec("cpu", "socket") },
     // Nearly every case takes 120 mm, and here the cheap ones do the job.
     fan: { size_mm_min: "120", size_mm_max: "120", sort: "price_asc" },
+    monitor: { sort: "price_asc" },
   };
   return Object.fromEntries(Object.entries(wanted[category] ?? {}).filter((e): e is [string, string] => e[1] !== undefined));
 }

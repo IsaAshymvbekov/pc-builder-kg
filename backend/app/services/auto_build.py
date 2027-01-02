@@ -1,12 +1,15 @@
 import time
 from collections import defaultdict
+from dataclasses import replace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.catalog.registry import CATEGORIES
+from app.catalog.sameness import NO_BRAND
 from app.core.errors import NotFound
 from app.models import Product, ProductOffer, Store
+from app.recommendation import monitor as screens
 from app.recommendation.optimizer import NEEDS_GPU, Optimizer, Option, Plan, Wish
 from app.repositories.catalog import valid_offer
 from app.schemas.auto import AutoBuildIn, AutoBuildOut, AutoPart, AutoPlan
@@ -68,9 +71,16 @@ class AutoBuildService:
             if not store:
                 raise NotFound("Магазин не найден")
         wish = Wish(data.budget_kgs, data.purpose, data.resolution, data.cpu_brand, data.gpu_brand, data.upgradable)
-        found = Optimizer(self._pool(store, data.used), wish).solve(self.compat.check)
-        out = AutoBuildOut(plans=[self._present(s, p, wish, store) for s, p in found.plans.items()], advice=[])
-        where = f" в {store.name}" if store else ""
+        pool, where = self._pool(store, data.used), f" в {store.name}" if store else ""
+        named = [o for o in pool.get("monitor", ()) if not o.part.name.startswith(NO_BRAND)]
+        screen = screens.choose(named, data.budget_kgs, data.purpose, data.resolution) if data.monitor else None
+        if screen:
+            wish = replace(wish, extra=screen.price)
+        found = Optimizer(pool, wish).solve(self.compat.check)
+        out = AutoBuildOut(plans=[self._present(s, p, wish, store, screen) for s, p in found.plans.items()], advice=[])
+        if data.monitor and not screen:
+            out.advice.append(f"Подходящего монитора с известными характеристиками и ценой{where} сейчас нет. "
+                              "Ниже цена без монитора.")
         if found.missing:
             names = ", ".join(CATEGORIES[c].lower() for c in found.missing)
             out.problem = f"Не из чего собрать{where}: нет подходящих товаров с актуальной ценой ({names})."
@@ -80,31 +90,35 @@ class AutoBuildService:
                 out.advice.append("Попробуйте искать во всех магазинах.")
         elif not found.plans:
             if found.closest:
-                out.closest = self._present("closest", found.closest, wish, store)
-                gap = found.closest.price - data.budget_kgs
-                out.problem = f"За {money(data.budget_kgs)} собрать ПК для {JOB[data.purpose]}{where} не получится."
+                out.closest = self._present("closest", found.closest, wish, store, screen)
+                least = found.closest.price + wish.extra
+                gap = least - data.budget_kgs
+                both = "ПК с монитором" if screen else "ПК"
+                out.problem = f"За {money(data.budget_kgs)} собрать {both} для {JOB[data.purpose]}{where} не получится."
                 out.advice.append(f"Не хватает примерно {money(gap)}: самая дешёвая подходящая сборка стоит "
-                                  f"{money(found.closest.price)}.")
+                                  f"{money(least)}.")
             else:
                 out.problem = f"Совместимую сборку{where} по этим условиям собрать не удалось."
             if data.purpose in NEEDS_GPU:
                 out.advice.append("Без отдельной видеокарты выйдет дешевле: выберите «Офис и учёба».")
         elif found.better:
-            extra = found.better.price - data.budget_kgs
+            extra = found.better.price + wish.extra - data.budget_kgs
             part = found.better.items.get("gpu") if data.purpose in NEEDS_GPU else found.better.items["cpu"]
             out.advice.append(f"Если добавить примерно {money(extra)}, сборка станет заметно быстрее: "
                               f"поместится {part[0].part.name}.")
         return out
 
-    def _present(self, style: str, plan: Plan, wish: Wish, store: Store | None) -> AutoPlan:
+    def _present(self, style: str, plan: Plan, wish: Wish, store: Store | None,
+                 screen: Option | None = None) -> AutoPlan:
         title, summary = NAMES[style]
+        bought = {**plan.items, **({"monitor": (screen, 1)} if screen else {})}
         items = [BuildItemIn(product_id=o.part.id, quantity=n, offer_id=o.offer_id if store or o.used else None)
-                 for o, n in plan.items.values()]
+                 for o, n in bought.values()]
         return AutoPlan(
             style=style, title=title, summary=summary, evaluation=self.builds.evaluate_items(items),
             parts=[AutoPart(product_id=o.part.id, offer_id=o.offer_id if store or o.used else None, quantity=n,
                             reason=self._reason(category, o, n, plan, wish) + (USED if o.used else ""))
-                   for category, (o, n) in plan.items.items()])
+                   for category, (o, n) in bought.items()])
 
     @staticmethod
     def _reason(category: str, o: Option, n: int, plan: Plan, wish: Wish) -> str:
@@ -137,6 +151,9 @@ class AutoBuildService:
                                                 " с запасом по расчётной нагрузке.")
         if category == "cooler":
             return f"В комплекте процессора кулера нет или это не указано. Этот рассчитан на {o.get('tdp_rating')} Вт."
+        if category == "monitor":
+            return (f"{o.get('diagonal'):g}″, {o.get('resolution')}, {o.get('refresh_rate'):g} Гц: разрешение то, "
+                    "под которое подобрана сборка. Цена уже внутри бюджета.")
         if category == "fan":
             return "Чтобы видеокарта и процессор не перегревались: в самом корпусе вентиляторов мало или нет."
         text = "Самый доступный корпус, в который всё помещается по известным размерам."

@@ -104,6 +104,10 @@ ITEMS = [
     ("cooler", "Sary-Chelek", "Liquid 240", dict(cooler_type="liquid", supported_sockets=f"{AM},{INTEL}",
                                                  radiator_size=240, tdp_rating=280), 9800),
     ("fan", "Sary-Chelek", "Breeze 120", dict(size_mm=120, connector="4-pin PWM"), 700),
+    ("monitor", "Sary-Chelek", "View 24", dict(diagonal=23.8, resolution="1920x1080", refresh_rate=100,
+                                                  panel="IPS"), 9200),
+    ("monitor", "Sary-Chelek", "View 27 QHD", dict(diagonal=27, resolution="2560x1440", refresh_rate=180,
+                                                  panel="IPS"), 19800),
 ]
 
 

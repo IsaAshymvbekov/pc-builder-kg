@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
 PICKS = [("Процессор", "Ryzen 5 7600"), ("Материнская плата", "B650M"), ("Оперативная память", "2x16 6000"),
-         ("Видеокарта", "RTX 4060 Dual"), ("SSD", "NVMe 1TB"), ("Блок питания", "Gold 750"), ("Корпус", "Air Mesh"),
+         ("Видеокарта", "RTX 4060 Dual"), ("SSD", "N1 1 ТБ"), ("Блок питания", "Gold 750"), ("Корпус", "Air Mesh"),
          ("Кулер", "Tower 120")]
 
 
@@ -50,6 +50,9 @@ def run(p, name, viewport):
     page.wait_for_url("**purpose=office**")
     page.get_by_label("Бюджет").fill("20000"); page.get_by_role("button", name="Подобрать", exact=True).click()
     expect(page.get_by_text(re.compile("не получится"))).to_be_visible(); shot("auto-low")
+    # A monitor is paid from the same budget and lands in the configurator.
+    page.goto(f"{BASE}/auto-build?budget=150000"); page.get_by_label("Нужен и монитор").check(); page.get_by_role("button", name="Подобрать", exact=True).click()
+    expect(page.get_by_text("Монитор уже в цене").first).to_be_visible(); shot("auto-monitor")
     page.goto(f"{BASE}/auto-build?budget=120000")
     page.get_by_role("button", name=re.compile("^Открыть в конфигураторе")).first.click(); page.wait_for_url("**/builder")
     expect(page.get_by_role("button", name=re.compile("^Убрать .*Ryzen|^Убрать .*Core")).first).to_be_visible()

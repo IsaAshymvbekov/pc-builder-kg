@@ -185,5 +185,6 @@ def test_delta_crawl(db, shop):
     store = shop("delta", integration_type="delta", integration_config={"trusted_names": True})
     client = PoliteClient(transport=httpx.MockTransport(site), sleep=lambda s: None)
     run = SyncService(db).run(store, DeltaAdapter(client=client))
-    assert run.status == "success" and run.offers_created == 12  # 11 shelves and the second page of cards
+    assert run.status == "success" and run.offers_created == 13  # 12 shelves and the second page of cards
+    assert "https://www.delta.kg/kompyuternye-komplektuyuschie/kompyutery-i-periferiya/monitory-ru/" in hits
     assert not [h for h in hits if "?" in h or "%" in h]

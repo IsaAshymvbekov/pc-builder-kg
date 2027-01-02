@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app.integrations.base import ListingError
-from app.integrations.gshop.adapter import CATEGORIES, GshopAdapter, parse_product
+from app.integrations.gshop.adapter import SHELVES, GshopAdapter, parse_product
 from app.integrations.http import PoliteClient
 from app.integrations.robots import Robots
 from app.models import ParserRun, Product, ProductOffer, Store
@@ -73,7 +73,7 @@ class Site:
             body = "".join(f"<url><loc>https://gshop.kg/product/{s}</loc><lastmod>{self.modified}</lastmod></url>" for s in self.pages)
             return httpx.Response(200, text=f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>')
         if path.startswith("/category/"):
-            want = CATEGORIES[path.rsplit("/", 1)[1]]
+            want = SHELVES[path.removeprefix("/category/")]
             links = [s for s, p in self.pages.items() if p["category"] == want] or ["none"]
             return httpx.Response(200, text='<nav aria-label="Все товары раздела «X»">' + "".join(
                 f'<a href="/product/{s}">x</a>' for s in links) + "</nav>")

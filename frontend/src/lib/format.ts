@@ -25,7 +25,7 @@ export function specText(s: Pick<SpecValue, "key" | "unit" | "value">) {
   if (Array.isArray(s.value)) return s.value.join(", ");
   if (s.key === "cooler_type") return cooler[String(s.value)] ?? String(s.value);
   const v = typeof s.value === "number" ? money.format(s.value) : s.value;
-  return s.unit ? `${v}\u00a0${s.unit}` : String(v);
+  return s.unit ? `${v}${s.unit === "″" ? "" : "\u00a0"}${s.unit}` : String(v);
 }
 
 /** Same fact where no label stands next to it: "6 ядер", not a bare "6". */
@@ -42,6 +42,7 @@ export function shortSpec(s: SpecValue) {
 
 /** The three or four facts people actually choose by. */
 const KEY_SPECS: Record<string, string[]> = {
+  monitor: ["diagonal", "resolution", "refresh_rate", "panel"],
   cpu: ["socket", "cores", "boost_clock", "integrated_graphics"], gpu: ["gpu_chip", "vram_gb", "length_mm", "board_power"],
   motherboard: ["socket", "chipset", "form_factor", "memory_type"], ram: ["memory_type", "capacity_gb", "modules_count", "speed_mhz"],
   ssd: ["form_factor", "interface", "capacity_gb", "read_speed"], hdd: ["capacity_gb", "rpm"],

@@ -6,6 +6,7 @@ import re
 
 _KINDS = (  # the earliest word names the thing: "кулер для процессора" is a cooler, a "кабель" for one is nothing
     (None, r"кабел|переходник|адаптер|термопаст|креплен|подставк|кронштейн|ноутбук|laptop|sata cable|riser"),
+    ("monitor", r"монитор|\bmonitor\b"),
     ("cooler", r"кулер|жидкостн|водян|охлажден\w* процессор|cpu cooler|water cool|\bсжо\b"),
     ("fan", r"вентилятор|\bfan\b"),
     ("gpu", r"видеокарт|vga card|graphics card|geforce|radeon rx"),
@@ -151,6 +152,13 @@ def facts_from_title(category: str | None, title: str) -> dict[str, str]:
         put("tdp_rating", r"TDP\s?(?:\d{2,3}-)?(\d{2,3})\s?W")
         if s := sockets(t):
             out["supported_sockets"] = s
+    elif category == "monitor":
+        put("diagonal", r"(?<![\d.,])([1-5]\d(?:[.,]\d{1,2})?)\s*(?:\"|″|”|''|-?\s?inch|дюйм)")
+        put("resolution", r"(?<!\d)(\d{4}\s?[xх×*]\s?\d{3,4})(?!\d)")
+        if "resolution" not in out and re.search(r"\b1080p\b", t, re.I):
+            out["resolution"] = "1920x1080"
+        put("refresh_rate", r"\b(\d{2,3})\s?(?:Hz|Гц)")
+        put("panel", r"\b(?:Fast\s?|QD-)?(OLED|IPS|VA|TN)\b")
     elif category == "case" and re.search(r"без вентилятор", t, re.I):
         out["fans_included"] = "0"
     elif category == "fan":

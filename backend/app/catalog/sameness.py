@@ -36,6 +36,7 @@ _NOISE = {
     "case": "корпус компьютерный case computer atx matx micro mini itx eatx tower",
     "cooler": "кулер система охлаждения жидкостного водяного процессора cpu cooler water сжо pwm",
     "fan": "вентилятор корпусный корпуса case cooler pwm",
+    "monitor": "монитор monitor игровой gaming lcd led ips va tn fast screen экран inch дюйм дюйма дюймов",
     "cpu": ""}
 _NOISE = {k: set(v.split()) for k, v in _NOISE.items()}
 _CODE = re.compile(r"(?<![\w])(?=(?:[a-z0-9\-/]*\d){3})(?=(?:[a-z0-9\-/]*[a-z]){3})[a-z0-9][a-z0-9\-/]{8,}(?![\w])")
@@ -120,6 +121,9 @@ def essence(category: str, brand: str, name: str, specs: dict, mpn: str | None =
         t = t.replace("ultra star", "ultrastar")
     if category in ("cooler", "fan"):
         t = re.sub(r"\blga[\s\d/x]+|\bam[45]\b", " ", t)
+    if category == "monitor":
+        t = re.sub(r"\b\d{2}(?:[.,]\d+)?\s*(?:\"|″|”|''|-?\s?inch|дюйм\w*)|\b\d{4}\s?[xх×*]\s?\d{3,4}\b|"
+                   r"\b\d{2,3}\s?(?:hz|гц)|\b\d{4}p\b", " ", t)
     t = re.sub(_UNITS, " ", t)
     if category in ("fan", "psu"):  # "AX 140 PWM 140 мм", "BXM 850W" and "BXM 850"
         for key in ("size_mm", "wattage"):
@@ -136,7 +140,7 @@ _MUST_MATCH = {  # stated by both and equal, otherwise it stays an open question
 _MAY_NOT_DIFFER = {
     "cpu": ("socket", "packaging"), "gpu": ("vram_gb",), "motherboard": ("socket", "chipset", "memory_type"),
     "ram": ("latency", "module_format"), "ssd": ("interface",), "hdd": ("rpm",), "psu": ("wattage",),
-    "cooler": ("cooler_type", "radiator_size"), "fan": ("size_mm",)}
+    "cooler": ("cooler_type", "radiator_size"), "fan": ("size_mm",), "monitor": ("resolution", "refresh_rate")}
 
 
 def _plain(value) -> str:
@@ -171,6 +175,9 @@ def same(a: Essence | None, b: Essence | None) -> bool:
     if a.category == "motherboard" and "LGA1700" in (a.specs.get("socket"), b.specs.get("socket")) and not (
             a.specs.get("memory_type") and b.specs.get("memory_type")):
         return False  # these boards come in twin DDR4 and DDR5 versions
+    if a.category == "monitor":  # one series comes in several sizes: "Redmi Monitor" 24 and 27; 23.8 is sold as 24
+        sizes = [e.specs.get("diagonal") for e in (a, b)]
+        return bool(a.words) and None not in sizes and abs(float(sizes[0]) - float(sizes[1])) <= 0.5
     if a.category in ("ram", "ssd", "hdd"):
         # Here the code tells versions apart: timings, cache, series.
         if a.codes and b.codes:
@@ -212,6 +219,9 @@ def _size(gb) -> str:
 def display_model(category: str | None, model: str, specs: dict) -> str:
     """Drop the characteristics some shops glue to the name. A tidy name comes back unchanged."""
     out = _LEAD.sub("", re.sub(r"\s+", " ", model)).strip()
+    if category == "monitor":
+        inches = r"\d{2}(?:[.,]\d+)?\s*(?:\"|″|”|'')"
+        out = re.sub(rf"^(?:{inches}\s*)?(?:игровой\s+)?монитор\s+(?:lcd\s+)?(?:{inches}\s*)?", "", out, flags=re.I)
     if category == "cpu":
         out = re.sub(r"\s*/?\s*\d[.,]\d+(?:\s?[-–]\s?\d[.,]\d+)?\s?GHz.*$", "", out, flags=re.I)
     tail = re.search(r"\s*[,(](?=[^)]*\d).*", out)

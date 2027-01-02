@@ -21,8 +21,8 @@ import { CompatibilityReport } from "./compatibility";
 import { Order } from "./order";
 import { Checkout, Totals } from "./summary";
 
-const SLOTS = ["cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan"];
-const OPTIONAL: Record<string, string> = { gpu: "Не нужна, если графика есть в процессоре", hdd: "Не нужен, если хватает SSD. Берут для фото, видео и архивов", cooler: "Не нужен, если есть в комплекте", fan: "Сначала выберите корпус: часто они уже стоят в нём" };
+const SLOTS = ["cpu", "motherboard", "ram", "gpu", "ssd", "hdd", "psu", "case", "cooler", "fan", "monitor"];
+const OPTIONAL: Record<string, string> = { gpu: "Не нужна, если графика есть в процессоре", hdd: "Не нужен, если хватает SSD. Берут для фото, видео и архивов", cooler: "Не нужен, если есть в комплекте", fan: "Сначала выберите корпус: часто они уже стоят в нём", monitor: "Если экрана ещё нет. Его цена прибавится к сборке" };
 const RANK: Status[] = ["compatible", "warning", "unknown", "incompatible"];
 
 function Offers({ line }: { line: BuildLine }) {

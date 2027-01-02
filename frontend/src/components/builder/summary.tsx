@@ -7,6 +7,7 @@ import type { Evaluation } from "@/lib/types";
 
 /** People read a total as "everything on the desk". */
 export const SCOPE_NOTE = "Это цена системного блока. Монитор, клавиатура, мышь и Windows в сумму не входят.";
+export const SCREEN_NOTE = "Монитор уже в цене. Клавиатура, мышь и Windows в сумму не входят.";
 export const PRICE_NOTE = "Цена примерная. Окончательную называет магазин, она может отличаться от нашей.";
 
 /** Straight to the shop that can take the build into its cart. */
@@ -37,7 +38,7 @@ export function Totals({ evaluation: e }: { evaluation: Evaluation }) {
     <div>
       <p className="text-sm text-muted">Примерная стоимость</p>
       <p className="display text-4xl font-semibold tabular-nums tracking-tight">{kgs(e.total_kgs)}</p>
-      <p className="mt-2 text-sm">{SCOPE_NOTE}</p>
+      <p className="mt-2 text-sm">{e.lines.some((l) => l.product.category === "monitor") ? SCREEN_NOTE : SCOPE_NOTE}</p>
       {checked && <p className="mt-2 text-sm text-muted">{PRICE_NOTE} Цены проверены {ago(checked)}.</p>}
       {e.unpriced > 0 && <p className="mt-1 text-sm text-warn">Без {e.unpriced} {plural(e.unpriced, "детали", "деталей", "деталей")}: нет актуальной цены</p>}
       {e.store_totals.length > 1 && <div className="mt-4 border-t border-line pt-4 text-sm"><p className="font-medium">Если покупать в одном магазине</p>
